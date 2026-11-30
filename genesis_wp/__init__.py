@@ -26,6 +26,7 @@ from . import capabilities as _capabilities
 from .capabilities import ABSENT, PRESENT, UNKNOWN, Capability
 from .groups import register_category, register_concerns, register_group, register_role
 from .redaction import RedactionHandle, redact_transport_host
+from .write_guard import RECOMMENDED_WRITABLE_REGISTERS, WriteGuard, WritePolicy, validate_writable
 from ._version import version as _installed_version
 
 #: MAJOR.MINOR.PATCH.BUILD, from the one version accessor (requirement-48).
@@ -63,6 +64,14 @@ class GenesisNotWritableError(ThermiaException):
 
 class GenesisInvalidWriteError(ThermiaException):
     """A write named an unknown or model-undefined register, or a value it cannot carry exactly (requirement-33)."""
+
+
+class GenesisWriteNotEnabledError(GenesisReadOnlyError):
+    """A write named a register that is not in the client's ``writable_registers``."""
+
+
+class GenesisWriteLimitError(ThermiaException):
+    """A write would exceed the client's ``WritePolicy`` (flash-wear protection)."""
 
 
 @dataclass(frozen=True)
@@ -136,6 +145,21 @@ def _holding_payload(register, meta, value, model) -> int:
     return num_to_bin(word)
 
 
+def _make_write_guard(read_only, writable_registers, write_policy, model) -> WriteGuard | None:
+    """The client's write guard (pythermiagenesis17); ``None`` keeps the upstream write behavior.
+
+    Enabling registers or passing a policy turns the guard on; enabled registers without a
+    policy get the default ``WritePolicy``. Both need ``read_only=False``.
+    """
+    if writable_registers is None and write_policy is None:
+        return None
+    if read_only:
+        raise ValueError("writable_registers and write_policy need read_only=False")
+    if write_policy is not None and not isinstance(write_policy, WritePolicy):
+        raise ValueError(f"write_policy must be a WritePolicy, not {type(write_policy).__name__}")
+    return WriteGuard(validate_writable(writable_registers, model), write_policy or WritePolicy())
+
+
 def words_to_long(words, big_endian=True):
     """Combine two 16-bit registers into one unsigned 32-bit value."""
     high, low = (words[0], words[1]) if big_endian else (words[1], words[0])
@@ -192,7 +216,8 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
 
     def __init__(self, host=None, port=502, kind="inverter", delay=0.1, max_registers=16, unit_id=1,
                  *, unit: ModbusUnit | None = None, timeout=DEFAULT_TIMEOUT, read_only=True,
-                 capability_overrides=None, capabilities_seen=None):
+                 capability_overrides=None, capabilities_seen=None,
+                 writable_registers=None, write_policy=None):
         """Initialize."""
 
         if (host is None) == (unit is None):
@@ -203,6 +228,8 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
             raise ValueError(f'Unsupported heat pump model: {kind}')
         kind = normalized_kind
         self._read_only = bool(read_only)
+        # pythermiagenesis17: per-register write enablement and flash-wear limits (write_guard.py).
+        self._write_guard = _make_write_guard(self._read_only, writable_registers, write_policy, kind)
         self.unread = set()  # registers the last update could not read (chunk refused by the device)
         # Plant capabilities after the last update (requirement-13), and enum labels (requirement-16).
         self.capabilities: dict[str, Capability] = {}
@@ -235,6 +262,21 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
     def read_only(self) -> bool:
         """True unless the client was constructed with ``read_only=False``; fixed for its lifetime."""
         return self._read_only
+
+    @property
+    def writable_registers(self) -> frozenset[str] | None:
+        """Registers enabled for writing; ``None`` when the client has no write guard or enables all."""
+        return self._write_guard.registers if self._write_guard else None
+
+    @property
+    def write_policy(self) -> WritePolicy | None:
+        """The flash-wear limits writes run under; ``None`` without a write guard."""
+        return self._write_guard.policy if self._write_guard else None
+
+    @property
+    def writes_remaining(self) -> int | None:
+        """Writes still allowed in the current rolling 24 hours; ``None`` without a write guard."""
+        return self._write_guard.writes_remaining if self._write_guard else None
 
     async def _ensure_unit(self) -> ModbusUnit:
         """Return the unit to talk to, connecting our own connection if we own one."""
@@ -426,10 +468,13 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
             raise _refuse(GenesisNotWritableError,
                 f"refusing to write {register}: a {meta[KEY_REG_TYPE]} register is not writable"
             )
+        self._check_write_enabled(register)
         if meta[KEY_REG_TYPE] == REG_COIL:
             payload = _coil_payload(register, value)
         else:
             payload = _holding_payload(register, meta, value, self._kind)
+        if self._write_guard_skips(register, payload):
+            return value
 
         self._validate_write_condition(register, meta)
         unit = await self._ensure_unit()
@@ -455,6 +500,29 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
             # Raised outside the except block, so the chain carries no transport text (requirement-9).
             raise self._connection_failed("Failed to write to", failure) from None
         return value
+
+    def _check_write_enabled(self, register):
+        """Refuse a register the write guard does not enable (pythermiagenesis17)."""
+        message = self._write_guard.not_enabled(register) if self._write_guard else None
+        if message is not None:
+            raise _refuse(GenesisWriteNotEnabledError, message)
+
+    def _write_guard_skips(self, register, payload) -> bool:
+        """True to drop a write the heat pump already holds; refuse one over the limits, else reserve it.
+
+        Check and reservation run without an await in between, so concurrent writes cannot both pass.
+        """
+        guard = self._write_guard
+        if guard is None:
+            return False
+        if guard.unchanged(register, payload, self._raw):
+            _LOGGER.info("Write of %s skipped: the heat pump already holds this value", register)
+            return True
+        message = guard.limit(register)
+        if message is not None:
+            raise _refuse(GenesisWriteLimitError, message)
+        guard.record(register, payload, self._raw)
+        return False
 
     # DHF-REQ: genesis-wp/requirement-33
     def _validate_write_condition(self, register, meta):

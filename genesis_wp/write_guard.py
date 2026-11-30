@@ -1,0 +1,144 @@
+"""Opt-in write guard: per-register enablement and flash-wear limits.
+
+Added in the ulrichwi/pythermiagenesis17 fork on top of genesis-wp's read-only client.
+The controller stores settings in non-volatile memory, which survives only a limited
+number of write cycles. The guard therefore never lets a caller write a register it did
+not enable, skips a write whose value the heat pump already holds, and caps how often a
+register, and the client in total, may be written. It does no Modbus I/O itself; the
+client asks it before each write and raises the matching library exception.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import time
+from collections import deque
+from dataclasses import dataclass
+
+from .const import (
+    ATTR_HOLDING_COMFORT_WHEEL_SETTING,
+    ATTR_HOLDING_START_TEMPERATURE_TAP_WATER,
+    ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER,
+    KEY_REG_TYPE,
+    MODEL_STIEBEL_WPE_I_071,
+    REG_COIL,
+    REG_HOLDING,
+    REGISTERS,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+# Indirection so tests can drive the clock.
+_monotonic = time.monotonic
+
+DAY_S = 24 * 60 * 60
+
+#: Settings a user typically changes by hand, per model: room set point (holding 5) and
+#: hot water start/stop temperature (holding 22, 23), all listed in Stiebel's WPE-I Modbus
+#: document. A consumer may offer these for writing; nothing is writable until enabled.
+RECOMMENDED_WRITABLE_REGISTERS = {
+    MODEL_STIEBEL_WPE_I_071: frozenset({
+        ATTR_HOLDING_COMFORT_WHEEL_SETTING,
+        ATTR_HOLDING_START_TEMPERATURE_TAP_WATER,
+        ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER,
+    }),
+}
+
+
+@dataclass(frozen=True)
+class WritePolicy:
+    """Limits for writes that reach the heat pump.
+
+    ``min_interval_s`` is the shortest time between two writes of the same register,
+    ``max_writes_per_day`` caps all writes of the client in any rolling 24 hours, and
+    ``skip_unchanged`` drops a write whose value the heat pump already holds.
+    """
+
+    min_interval_s: float = 60.0
+    max_writes_per_day: int = 24
+    skip_unchanged: bool = True
+
+    def __post_init__(self):
+        interval = self.min_interval_s
+        if isinstance(interval, bool) or not isinstance(interval, (int, float)) or not math.isfinite(interval) or interval < 0:
+            raise ValueError(f"min_interval_s must be a finite number >= 0, not {interval!r}")
+        budget = self.max_writes_per_day
+        if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
+            raise ValueError(f"max_writes_per_day must be an integer >= 1, not {budget!r}")
+
+
+@dataclass(frozen=True)
+class _LastWrite:
+    at: float
+    payload: int
+    raw_cache: dict  # the client's raw-word cache when written; a new read replaces it
+
+
+def validate_writable(registers, model) -> frozenset[str] | None:
+    """Return the enabled register names, refusing names this model cannot write."""
+    if registers is None:
+        return None
+    if isinstance(registers, str):
+        raise ValueError("writable_registers must be a collection of register names, not a string")
+    names = frozenset(registers)
+    for name in sorted(names):
+        meta = REGISTERS.get(name) if isinstance(name, str) else None
+        if meta is None or not meta[model]:
+            raise ValueError(f"{name!r} is not a register of model {model}")
+        if meta[KEY_REG_TYPE] not in (REG_COIL, REG_HOLDING):
+            raise ValueError(f"{name!r} is a {meta[KEY_REG_TYPE]} register and cannot be written")
+    return names
+
+
+class WriteGuard:
+    """Decides, without I/O, whether one write may be sent."""
+
+    def __init__(self, registers: frozenset[str] | None, policy: WritePolicy):
+        self.registers = registers
+        self.policy = policy
+        self._sent: deque[float] = deque()
+        self._last: dict[str, _LastWrite] = {}
+
+    def not_enabled(self, register) -> str | None:
+        """A refusal message when the register was not enabled for writing."""
+        if self.registers is None or register in self.registers:
+            return None
+        return f"refusing to write {register}: not enabled in writable_registers"
+
+    def unchanged(self, register, payload, raw_cache) -> bool:
+        """True when the heat pump already holds ``payload``, by the last read or an unread-since write."""
+        if not self.policy.skip_unchanged:
+            return False
+        raw = raw_cache.get(register)
+        if raw is not None and int(raw) == int(payload):
+            return True
+        last = self._last.get(register)
+        return last is not None and last.raw_cache is raw_cache and last.payload == int(payload)
+
+    def limit(self, register) -> str | None:
+        """A refusal message when a write now would exceed the policy."""
+        now = _monotonic()
+        while self._sent and now - self._sent[0] >= DAY_S:
+            self._sent.popleft()
+        if len(self._sent) >= self.policy.max_writes_per_day:
+            return f"refusing to write {register}: {self.policy.max_writes_per_day} writes in the last 24 h"
+        last = self._last.get(register)
+        if last is not None and now - last.at < self.policy.min_interval_s:
+            return f"refusing to write {register}: written {now - last.at:.0f} s ago, minimum is {self.policy.min_interval_s:.0f} s"
+        return None
+
+    def record(self, register, payload, raw_cache) -> None:
+        """Count a write that is about to be sent; counted even if the device then fails it."""
+        now = _monotonic()
+        self._sent.append(now)
+        self._last[register] = _LastWrite(now, int(payload), raw_cache)
+        _LOGGER.info(
+            "Write of %s accepted (%s of %s in 24 h)", register, len(self._sent), self.policy.max_writes_per_day
+        )
+
+    @property
+    def writes_remaining(self) -> int:
+        """Writes still allowed in the current rolling 24 hours."""
+        now = _monotonic()
+        return self.policy.max_writes_per_day - sum(1 for at in self._sent if now - at < DAY_S)

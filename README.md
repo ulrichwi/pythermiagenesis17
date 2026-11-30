@@ -4,6 +4,8 @@ A Python library and device emulator for heat pumps on the Thermia **Genesis** c
 
 > **Work in progress (0.1.0.dev0).** Modbus I/O is async on Home Assistant's [`modbus-connection`](https://github.com/home-assistant-libs/modbus-connection), and the client is **read-only by default**.
 
+> **This is the `ulrichwi/pythermiagenesis17` repository.** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) by David Aggeler unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-pythermiagenesis17) for deliberate, manual changes of selected settings. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/pythermiagenesis17@main"`.
+
 ### Partial reads
 
 An update reads registers in chunks of up to 16 per request. If the heat pump refuses one chunk (a Modbus exception response), only that chunk's registers are missing from the result; they are listed in `client.unread` and never kept from an earlier update. A lost connection or a timeout still fails the whole update with `ThermiaConnectionError`.
@@ -122,9 +124,46 @@ await thermia.async_set("holding_comfort_wheel_setting", 21.0)
 
 The heat pump serves Modbus TCP directly. Set BMC to Modbus TCP on your heat pump (Thermia), or connect to the display unit's Ethernet port (Stiebel WPE-I).
 
+### Write access at your own risk (pythermiagenesis17)
+
+> **⚠️ Warning — no warranty, no liability.** Writing to a heat pump changes the behavior of a real heating plant. A wrong value can switch off heating or hot water, damage the compressor, the borehole or the building, and repeated writes wear out the controller's non-volatile (flash) memory. You enable writes at your own risk and are solely responsible for any damage. The software is provided "as is", without warranty of any kind and without any liability of its authors (see `LICENSE`). Check every value against the manufacturer's documentation before writing it.
+
+Writes need two deliberate steps, and both are off by default:
+
+1. **Global opt-in:** construct the client with `read_only=False`.
+2. **Per-register opt-in:** list the registers that may be written in `writable_registers`. Any other register is refused with `GenesisWriteNotEnabledError` (a `GenesisReadOnlyError`) before a connection is made.
+
+`genesis_wp.write_guard.RECOMMENDED_WRITABLE_REGISTERS` names the settings a user typically changes by hand. For the Stiebel Eltron WPE-I these are the room set point (`holding_comfort_wheel_setting`, holding 5) and the hot water start and stop temperatures (`holding_start_temperature_tap_water` / `holding_stop_temperature_tap_water`, holding 22 and 23), all listed in Stiebel's WPE-I Modbus document. Nothing is enabled until you pass it.
+
+With `writable_registers` (or a `write_policy`) the client also protects the flash memory against automatic or repeated writes, using `WritePolicy`:
+
+| Field | Default | Effect |
+|---|---|---|
+| `skip_unchanged` | `True` | A write whose value the last read shows, or that was just written without a read since, is dropped and not sent. |
+| `min_interval_s` | `60` | Shortest time between two writes of the same register; a faster write raises `GenesisWriteLimitError`. |
+| `max_writes_per_day` | `24` | Writes of the client in any rolling 24 hours, over all registers; one more raises `GenesisWriteLimitError`. |
+
+```python
+from genesis_wp import ThermiaGenesis, WritePolicy
+from genesis_wp.write_guard import RECOMMENDED_WRITABLE_REGISTERS
+
+thermia = ThermiaGenesis(
+    host, kind="stiebel_wpe_i_07_1", read_only=False,
+    writable_registers=RECOMMENDED_WRITABLE_REGISTERS["stiebel_wpe_i_07_1"],
+    write_policy=WritePolicy(min_interval_s=300, max_writes_per_day=12),  # optional, stricter
+)
+await thermia.async_update()  # lets the guard see the current values
+await thermia.async_set("holding_start_temperature_tap_water", 45.0)
+thermia.writes_remaining  # writes left in the current 24 hours
+```
+
+All upstream checks (value, scale, range, enum, valid-when) still apply. A write is counted when it is sent, even if the device then fails it. The counters live in the client and restart with it. The library cannot tell a user from an automation: a consumer such as a Home Assistant integration must itself send only explicit user actions, debounced to the final value, and never write from a polling loop or an automation. Without `writable_registers` and `write_policy` the client behaves exactly like upstream genesis-wp.
+
 ### Lineage and license
 
 genesis-wp is a fork of [ulrichwi/pythermiagenesis17](https://github.com/ulrichwi/pythermiagenesis17) (Genesis 17.1 and the Stiebel WPE-I model), which is itself a fork of [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis). Thanks to both authors. Both upstream libraries install the module `pythermiagenesis`; genesis-wp uses its own module name, so it can be installed next to either of them, for example in a Home Assistant environment. MIT licensed, like its sources (see `LICENSE`).
+
+In `ulrichwi/pythermiagenesis17`, this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard after the merge (`genesis_wp/write_guard.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
 
 ## documentation
 Supports Thermia Modbus protocol up to V17.1

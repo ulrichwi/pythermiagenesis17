@@ -1,0 +1,216 @@
+"""The opt-in write guard: per-register enablement and flash-wear limits (pythermiagenesis17).
+
+Write paths run only against the emulator or the mock unit, never the real device.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from genesis_wp import (
+    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaGenesis, WritePolicy,
+)
+from genesis_wp import write_guard
+from genesis_wp.const import (
+    ATTR_COIL_ENABLE_TAP_WATER,
+    ATTR_HOLDING_COMFORT_WHEEL_SETTING,
+    ATTR_HOLDING_START_TEMPERATURE_TAP_WATER,
+    ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER,
+    ATTR_HOLDING_TWC_MIX_VALVE_SET_POINT,
+    ATTR_INPUT_OUTDOOR_TEMPERATURE,
+    KEY_ADDRESS,
+    KEY_REG_TYPE,
+    KEY_SOURCE,
+    REG_HOLDING,
+    REGISTERS,
+    SOURCE_MODEL_DOC,
+)
+from genesis_wp.emulator.profile import HOLDING_REGISTERS
+from genesis_wp.write_guard import RECOMMENDED_WRITABLE_REGISTERS
+
+from .harness import PROFILE_615, WPE_I_KIND, emulator_client
+
+pytestmark = pytest.mark.writes
+
+ROOM = ATTR_HOLDING_COMFORT_WHEEL_SETTING
+HOT_WATER_START = ATTR_HOLDING_START_TEMPERATURE_TAP_WATER
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(write_guard, "_monotonic", lambda: now[0])
+    return now
+
+
+def _guarded(unit, registers=(ROOM, HOT_WATER_START), **policy):
+    return ThermiaGenesis(
+        unit=unit, kind=WPE_I_KIND, delay=0, read_only=False,
+        writable_registers=registers, write_policy=WritePolicy(**policy) if policy else None,
+    )
+
+
+def _sent(unit):
+    writes = []
+    unit.on_write(writes.append)
+    return writes
+
+
+async def test_enabled_register_is_written(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit)
+    assert await client.async_set(ROOM, 21.5) == 21.5
+    assert [(w.function_code, w.address, list(w.values)) for w in writes] == [(6, REGISTERS[ROOM][KEY_ADDRESS], [2150])]
+    assert client.writable_registers == {ROOM, HOT_WATER_START}
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 1
+
+
+async def test_register_not_enabled_is_refused_before_any_request(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    with pytest.raises(GenesisWriteNotEnabledError) as info:
+        await _guarded(mock_modbus_unit).async_set(ATTR_COIL_ENABLE_TAP_WATER, 1)
+    assert isinstance(info.value, GenesisReadOnlyError)
+    assert writes == [] and mock_modbus_unit.read_events == []
+
+
+async def test_not_enabled_wins_over_an_invalid_value(mock_modbus_unit, clock):
+    with pytest.raises(GenesisWriteNotEnabledError):
+        await _guarded(mock_modbus_unit, registers=[HOT_WATER_START]).async_set(ROOM, 1.153)
+
+
+async def test_value_the_heat_pump_already_holds_is_not_written(mock_modbus_unit, clock):
+    mock_modbus_unit.load_raw({"holding": {REGISTERS[ROOM][KEY_ADDRESS]: 2100}})
+    client = _guarded(mock_modbus_unit)
+    await client.async_update(only_registers=[ROOM])
+    writes = _sent(mock_modbus_unit)
+    assert await client.async_set(ROOM, 21.0) == 21.0
+    assert writes == []
+    assert client.writes_remaining == WritePolicy().max_writes_per_day
+
+
+async def test_repeated_value_without_a_read_in_between_is_written_once(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit)
+    await client.async_set(ROOM, 22.0)
+    clock[0] += 1
+    await client.async_set(ROOM, 22.0)
+    assert len(writes) == 1
+
+
+async def test_a_read_after_the_write_decides_again(mock_modbus_unit, clock):
+    """The display may have changed the value since our write; the fresh read wins."""
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit, min_interval_s=0)
+    await client.async_set(ROOM, 22.0)
+    mock_modbus_unit.load_raw({"holding": {REGISTERS[ROOM][KEY_ADDRESS]: 2000}})
+    await client.async_update(only_registers=[ROOM])
+    await client.async_set(ROOM, 22.0)
+    assert len(writes) == 2
+
+
+async def test_same_register_within_the_interval_is_refused(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit, min_interval_s=60)
+    await client.async_set(ROOM, 21.0)
+    clock[0] += 59
+    with pytest.raises(GenesisWriteLimitError):
+        await client.async_set(ROOM, 21.5)
+    await client.async_set(HOT_WATER_START, 45.0)  # the interval is per register
+    clock[0] += 1
+    await client.async_set(ROOM, 21.5)
+    assert len(writes) == 3
+
+
+async def test_daily_budget_counts_all_registers_over_a_rolling_day(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit, min_interval_s=0, max_writes_per_day=2)
+    await client.async_set(ROOM, 21.0)
+    await client.async_set(HOT_WATER_START, 45.0)
+    assert client.writes_remaining == 0
+    with pytest.raises(GenesisWriteLimitError):
+        await client.async_set(ROOM, 21.5)
+    clock[0] += write_guard.DAY_S
+    assert client.writes_remaining == 2
+    await client.async_set(ROOM, 21.5)
+    assert len(writes) == 3
+
+
+async def test_skip_unchanged_can_be_switched_off(mock_modbus_unit, clock):
+    writes = _sent(mock_modbus_unit)
+    client = _guarded(mock_modbus_unit, min_interval_s=0, skip_unchanged=False)
+    await client.async_set(ROOM, 22.0)
+    await client.async_set(ROOM, 22.0)
+    assert len(writes) == 2
+
+
+async def test_policy_alone_guards_every_register(mock_modbus_unit, clock):
+    client = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
+                            write_policy=WritePolicy(max_writes_per_day=1))
+    assert client.writable_registers is None
+    await client.async_set(ATTR_COIL_ENABLE_TAP_WATER, 1)
+    with pytest.raises(GenesisWriteLimitError):
+        await client.async_set(ROOM, 21.0)
+
+
+def test_client_without_guard_keeps_the_upstream_behavior(mock_modbus_unit):
+    client = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, read_only=False)
+    assert (client.writable_registers, client.write_policy, client.writes_remaining) == (None, None, None)
+
+
+@pytest.mark.parametrize("options", [
+    {"writable_registers": [ROOM]},
+    {"write_policy": WritePolicy()},
+])
+def test_guard_needs_the_global_opt_in(mock_modbus_unit, options):
+    with pytest.raises(ValueError):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, **options)
+
+
+@pytest.mark.parametrize("registers", [
+    ROOM,  # a string, not a collection
+    ["no_such_register"],
+    [ATTR_HOLDING_TWC_MIX_VALVE_SET_POINT],  # not defined for the WPE-I
+    [ATTR_INPUT_OUTDOOR_TEMPERATURE],  # input registers cannot be written
+])
+def test_invalid_writable_registers_are_refused(mock_modbus_unit, registers):
+    with pytest.raises(ValueError):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, read_only=False, writable_registers=registers)
+
+
+@pytest.mark.parametrize("policy", [
+    {"min_interval_s": -1}, {"min_interval_s": float("nan")}, {"min_interval_s": True},
+    {"max_writes_per_day": 0}, {"max_writes_per_day": 1.5}, {"max_writes_per_day": True},
+])
+def test_invalid_policy_is_refused(policy):
+    with pytest.raises(ValueError):
+        WritePolicy(**policy)
+
+
+def test_write_policy_must_be_a_write_policy(mock_modbus_unit):
+    with pytest.raises(ValueError):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, read_only=False, write_policy={"max_writes_per_day": 1})
+
+
+def test_recommended_registers_are_documented_wpe_i_holdings():
+    assert RECOMMENDED_WRITABLE_REGISTERS[WPE_I_KIND] == {ROOM, HOT_WATER_START, ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER}
+    for name in RECOMMENDED_WRITABLE_REGISTERS[WPE_I_KIND]:
+        meta = REGISTERS[name]
+        assert meta[WPE_I_KIND] and meta[KEY_REG_TYPE] == REG_HOLDING
+        assert meta[KEY_SOURCE][WPE_I_KIND] == SOURCE_MODEL_DOC
+
+
+async def test_emulator_receives_each_recommended_setting_once(start_emulator, clock):
+    emu = await start_emulator(PROFILE_615)
+    client = emulator_client(emu.host, port=emu.port, kind=WPE_I_KIND, delay=0, read_only=False,
+                             writable_registers=RECOMMENDED_WRITABLE_REGISTERS[WPE_I_KIND])
+    try:
+        for name, value in ((ROOM, 21.5), (HOT_WATER_START, 44.0), (ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER, 50.0)):
+            await client.async_set(name, value)
+            await client.async_set(name, value)  # a repeated call is dropped, not sent
+    finally:
+        await client.close()
+    assert [(w.block, w.address, tuple(w.values)) for w in emu.writes] == [
+        (HOLDING_REGISTERS, REGISTERS[ROOM][KEY_ADDRESS], (2150,)),
+        (HOLDING_REGISTERS, REGISTERS[HOT_WATER_START][KEY_ADDRESS], (4400,)),
+        (HOLDING_REGISTERS, REGISTERS[ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER][KEY_ADDRESS], (5000,)),
+    ]
