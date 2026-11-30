@@ -1,0 +1,46 @@
+# Related repositories (analysis 2026-11-30)
+
+## Lineage
+
+```
+Libraries                                    Home Assistant integrations
+CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermiagenesis)
+  └─ ulrichwi/pythermiagenesis17               └─ ulrichwi/thermiagenesis  ── main = merge of genesis-wp-ha
+       ├─ master: pythermiagenesis 0.3.0           (master: old CJNE-based state)
+       └─ main: merge of genesis-wp + write guard
+  └─ david-aggeler/genesis-wp (fork of 37271c3) └─ david-aggeler/genesis-wp-ha (fork of thermiagenesis)
+```
+
+## CJNE/pythermiagenesis
+
+- Original library (Johan Isacsson), module `pythermiagenesis`, `pyModbusTCP`, synchronous reads in `async` wrappers. Models `mega`, `inverter`. Active again: 0.1.10 "Fix Modbus reliability" (#12, `tests/test_reliability.py`).
+- Common base with pythermiagenesis17: `830138c`; CJNE has 6 own commits since, we 17.
+
+## ulrichwi/pythermiagenesis17
+
+- `master` (`37271c3`): module `pythermiagenesis`, distribution `pythermiagenesis17` on PyPI (workflow `python-publish.yml`), `pyModbusTCP==0.1.10`, Thermia protocol up to V17.1, models `mega`, `inverter`, `calibra_rxt`, `stiebel_wpe_i_07_1`, `MODEL_ALIASES`, write API `async_set` without guard. PRs #1-#4 merged, no issues.
+- `main`: merge commit `fcc037d` of `david-aggeler/genesis-wp@05c8661` (tree identical to David's), plus the opt-in write guard (`genesis_wp/write_guard.py`, see `merge-genesis-wp.md`). No PyPI publishing.
+
+## david-aggeler/genesis-wp
+
+- Fork of pythermiagenesis17 at exactly `37271c3`; 188 own commits; `main` `05c8661` VERSION 0.4.2.
+- Module `genesis_wp`, distribution `genesis-wp`, Python >= 3.12, runtime dependency `modbus-connection[pymodbus]>=4.12.3,<5`; extra `[emulator]` (pymodbus >= 3.13.1). Version = `VERSION` + commit count. No PyPI, no GitHub workflows.
+- Features: fully async client on modbus-connection (injectable `unit` so HA can share a connection), read plan with chunk isolation, sentinels → `None`, enum labels, units/value kinds, groups/categories, plant capabilities (detected and overridable), derived flows and HC2 return, SG Ready labels, host redaction in logs, emulator (`genesis-wp-emulator`) with firmware profiles 6.0.6/17.2.40 and 6.1.5/17.3.145 and a control channel, probe-to-profile converter.
+- Writes: `read_only=True` default; `read_only=False` enables `async_set` with checks (enum table, scale, range, `valid_when`). Exceptions `GenesisReadOnlyError`, `GenesisNotWritableError`, `GenesisInvalidWriteError`. No per-register enablement, no rate limit.
+- Conventions: `CLAUDE.md` (symlink `AGENTS.md`) is openbrain-specific (records `DHF-REQ`/`DHF-TEST`); test classes in `tests/conftest.py` (`TEST_CLASSES`: plant_read, fixture, writes, dynamics, emulator, emulator_control, unit), loopback-only network guard, gates `scripts/check_complexity.py` (<= 15) and `scripts/check_coverage.py` (>= 90 %), `pytest.ini` `asyncio_mode=auto`.
+- `LICENSE`: MIT with Johan Isacsson 2020, Ulrich Wirleitner 2026, David Aggeler 2026. README "Lineage and license" credits pythermiagenesis17 and CJNE.
+
+## CJNE/thermiagenesis
+
+- HA integration, domain `thermiagenesis`, requirement `pythermiagenesis==0.1.10`, coordinator-based. Active (`8d8da25`, legionella climate fix).
+- Has write entities `climate.py`, `number.py`, `switch.py` via `coordinator.async_write`, without any opt-in or rate limit — useful as UI reference, not as safety model.
+
+## david-aggeler/genesis-wp-ha
+
+- HA integration, domain `genesis_wp`, `main` `e6bd084` (v0.4.2, 403 commits). Platforms `sensor`, `binary_sensor` only; client `read_only=True`.
+- `manifest.json` pins `genesis-wp[emulator]@git+https://github.com/david-aggeler/genesis-wp@05c86610ffa1a452baba97e45a52cc728d9f7277`. HACS (`homeassistant` 2026.10.0), frontend panel and cards, config flow with capability overrides.
+
+## ulrichwi/thermiagenesis
+
+- `main` (`86b2bb0`, 425 commits) = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, still read-only, still pins David's genesis-wp.
+- Has `.github/copilot-instructions.md` and `.github/instructions/*` (source of this repo's rules).

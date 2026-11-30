@@ -1,0 +1,31 @@
+# Home Assistant and libraries (analysis 2026-11-30)
+
+## Home Assistant core
+
+- Current release 2026.11.3, Python >= 3.14.2. Test harness for custom integrations: `pytest-homeassistant-custom-component` (0.13.375 at analysis time).
+- Custom integration layout: `custom_components/<domain>/` with `manifest.json` (`domain`, `name`, `version`, `requirements`, `codeowners`, `config_flow`, `iot_class`, `documentation`, `issue_tracker`, optionally `"connectivity": ["modbus"]`, checked by hassfest `integration_connectivity.py`), `__init__.py` (`async_setup_entry`/`async_unload_entry`, `entry.runtime_data`), `config_flow.py` (config + options flow), `coordinator.py` (`DataUpdateCoordinator`), platform modules, `strings.json`/`translations/`. Distribution via HACS (`hacs.json`).
+- Requirements from `manifest.json` are pip-installed by HA; git URLs pinned to a SHA work (`pkg@git+https://...@<sha>`). They must be compatible with the versions HA core pins.
+- Blocking I/O in the event loop is detected and reported; file/profile reads go through `hass.async_add_executor_job`.
+
+## Modbus in HA
+
+- The core Modbus integration pins `pymodbus==3.13.1`, `modbus-connection[tmodbus]==4.12.8`, `tmodbus==1.1.0`.
+- Shared connections: `homeassistant/components/modbus/connection.py` with `async_get_unit(hass, entry, params, unit_id)` and `async_get_temporary_unit(...)` (for config flows). genesis-wp accepts such a `unit`; genesis-wp-ha does not use it yet.
+
+## Libraries
+
+| Library | Version (latest) | License | Used by |
+|---|---|---|---|
+| `modbus-connection` | 4.12.8 (extras `pymodbus`, `tmodbus`) | Apache-2.0 | genesis-wp, pythermiagenesis17 `main` |
+| `pymodbus` | 3.16.2 (HA pins 3.13.1) | BSD-3 | modbus-connection backend, genesis-wp emulator |
+| `pyModbusTCP` | 0.3.1 (we pin 0.1.10) | MIT | CJNE/pythermiagenesis, pythermiagenesis17 `master` |
+
+- modbus-connection ships a pytest plugin with fixture `mock_modbus_unit` (`load_raw`, `on_write`, `read_events`, `fail_read`).
+
+## Entities relevant for writes (planned HA part in thermiagenesis)
+
+- `ClimateEntityFeature.TARGET_TEMPERATURE` (+ `TARGET_TEMPERATURE_RANGE`, `TURN_ON/OFF`) for the room set point.
+- `WaterHeaterEntityFeature.TARGET_TEMPERATURE`/`OPERATION_MODE` or two `number` entities (`NumberMode.BOX`/`SLIDER`) for hot water start/stop temperatures.
+- `homeassistant.helpers.debounce.Debouncer` to send only the final value.
+- Automations and scripts call services with a `Context` whose `user_id` is `None`; a UI action carries the user id → can be used to refuse automatic writes.
+- Opt-in: config/options flow step with liability notice and per-parameter checkboxes; map to the library's `read_only=False` and `writable_registers`.
