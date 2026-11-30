@@ -8,7 +8,8 @@ from __future__ import annotations
 import pytest
 
 from genesis_wp import (
-    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaGenesis, WritePolicy,
+    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaGenesis, WriteHistory,
+    WritePolicy,
 )
 from genesis_wp import write_guard
 from genesis_wp.const import (
@@ -152,9 +153,38 @@ async def test_policy_alone_guards_every_register(mock_modbus_unit, clock):
         await client.async_set(ROOM, 21.0)
 
 
+async def test_shared_history_keeps_counting_in_the_next_client(mock_modbus_unit, clock):
+    """A consumer reload builds a new client; handing over the history keeps the limits."""
+    writes = _sent(mock_modbus_unit)
+    first = _guarded(mock_modbus_unit, max_writes_per_day=2)
+    await first.async_set(ROOM, 21.0)
+    history = first.write_history
+    second = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
+                            writable_registers=[ROOM, HOT_WATER_START],
+                            write_policy=WritePolicy(max_writes_per_day=2), write_history=history)
+    assert second.write_history is history and second.writes_remaining == 1
+    with pytest.raises(GenesisWriteLimitError):
+        await second.async_set(ROOM, 21.5)  # interval of the first client's write
+    await second.async_set(HOT_WATER_START, 45.0)
+    with pytest.raises(GenesisWriteLimitError):
+        await second.async_set(HOT_WATER_START, 46.0)
+    assert len(writes) == 2
+
+
 def test_client_without_guard_keeps_the_upstream_behavior(mock_modbus_unit):
     client = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, read_only=False)
     assert (client.writable_registers, client.write_policy, client.writes_remaining) == (None, None, None)
+    assert client.write_history is None
+
+
+@pytest.mark.parametrize("options", [
+    {"read_only": False, "write_history": WriteHistory()},  # no guard to attach it to
+    {"read_only": True, "writable_registers": [ROOM], "write_history": WriteHistory()},
+    {"read_only": False, "writable_registers": [ROOM], "write_history": {"sent": []}},
+])
+def test_invalid_write_history_is_refused(mock_modbus_unit, options):
+    with pytest.raises(ValueError):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, **options)
 
 
 @pytest.mark.parametrize("options", [

@@ -25,4 +25,4 @@ Source: git history and PR #1 of `ulrichwi/thermiagenesis` (the original Copilot
 ## Open for thermiagenesis
 
 - Re-pin `manifest.json` to `ulrichwi/pythermiagenesis17@<sha on main>` once the write guard is published.
-- Add the write opt-in (options flow, liability notice, per-parameter enablement), climate/water-heater/number entities that write only on verified direct user actions, debounced. `context.user_id` alone is not sufficient; see `home-assistant.md`. Keep the library's write guard per config entry across reloads (counters are in memory only; see `merge-genesis-wp.md`).
+- Add the write opt-in (options flow, liability notice, per-parameter enablement), climate/water-heater/number entities that write only on verified direct user actions, debounced. `context.user_id` alone is not sufficient; see `home-assistant.md`. Keep one `WriteHistory` per config entry across reloads and pass it as `write_history` (counters are in memory only; see `merge-genesis-wp.md`).

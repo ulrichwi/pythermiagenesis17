@@ -75,6 +75,19 @@ class _LastWrite:
     raw_cache: dict  # the client's raw-word cache when written; a new read replaces it
 
 
+class WriteHistory:
+    """Write counters of a guard, in memory only.
+
+    Pass the same history to the next client of the same heat pump (``write_history``), for
+    example after a Home Assistant config-entry reload, so the limits keep counting. It uses
+    the monotonic clock, so it is valid within one process only and is not persisted.
+    """
+
+    def __init__(self):
+        self.sent: deque[float] = deque()
+        self.last: dict[str, _LastWrite] = {}
+
+
 def validate_writable(registers, model) -> frozenset[str] | None:
     """Return the enabled register names, refusing names this model cannot write."""
     if registers is None:
@@ -94,11 +107,12 @@ def validate_writable(registers, model) -> frozenset[str] | None:
 class WriteGuard:
     """Decides, without I/O, whether one write may be sent."""
 
-    def __init__(self, registers: frozenset[str] | None, policy: WritePolicy):
+    def __init__(self, registers: frozenset[str] | None, policy: WritePolicy, history: WriteHistory | None = None):
         self.registers = registers
         self.policy = policy
-        self._sent: deque[float] = deque()
-        self._last: dict[str, _LastWrite] = {}
+        self.history = history if history is not None else WriteHistory()
+        self._sent = self.history.sent
+        self._last = self.history.last
 
     def not_enabled(self, register) -> str | None:
         """A refusal message when the register was not enabled for writing."""
