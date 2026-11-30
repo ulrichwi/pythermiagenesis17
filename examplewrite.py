@@ -2,8 +2,8 @@ import asyncio
 import logging
 from sys import argv
 
-from pythermiagenesis import ThermiaGenesis
-from pythermiagenesis.const import ATTR_COIL_ENABLE_TAP_WATER, ATTR_HOLDING_EXTERNAL_ADDITIONAL_HEATER_START, ATTR_HOLDING_COMFORT_WHEEL_SETTING
+from genesis_wp import ThermiaGenesis
+from genesis_wp.const import ATTR_COIL_ENABLE_TAP_WATER, ATTR_HOLDING_EXTERNAL_ADDITIONAL_HEATER_START, ATTR_HOLDING_COMFORT_WHEEL_SETTING
 
 # printer IP address/hostname
 HOST = "10.0.20.8"
@@ -18,7 +18,8 @@ async def main():
 
     # argument kind: inverter - for Diplomat Inverter
     #                mega     - for Mega
-    thermia = ThermiaGenesis(host, port=port, kind=kind)
+    # Writes go to a real heat pump: the client is read-only unless you opt in explicitly.
+    thermia = ThermiaGenesis(host, port=port, kind=kind, read_only=False)
     try:
         await thermia.async_set(ATTR_HOLDING_COMFORT_WHEEL_SETTING, 21.0)
         #await thermia.async_set(ATTR_COIL_ENABLE_TAP_WATER, False)

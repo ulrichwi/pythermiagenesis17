@@ -1,0 +1,26 @@
+# Committed product truth for openbrain-client. No secrets.
+# Host-local connection details live in openbrain-client.local.yaml (gitignored).
+log:
+  retention_days: 365
+
+product: genesis-wp
+process: HELIX01
+
+placeholders:
+  build_command: [python, -m, pytest]
+  primary_language: "Python"
+
+# Gate stages per transition_gate rung (requirement-26). Cumulative: each rung holds every
+# stage of the rung below. in_session stages are run by the authoring session; runner_owned
+# stages are run by the openbrain-client runner, never by the session that wrote the code.
+# Each rung is one line of JSON flow style (valid YAML), so tests read it without a YAML parser.
+transition_gates:
+  prose: {"in_session": [], "runner_owned": []}
+  static: {"in_session": [["python", "-m", "compileall", "-q", "genesis_wp", "scripts", "tests"]], "runner_owned": [["python", "scripts/check_complexity.py"]]}
+  unit: {"in_session": [["python", "-m", "compileall", "-q", "genesis_wp", "scripts", "tests"], ["python", "-m", "pytest"]], "runner_owned": [["python", "scripts/check_complexity.py"]]}
+  integration: {"in_session": [["python", "-m", "compileall", "-q", "genesis_wp", "scripts", "tests"], ["python", "-m", "pytest"]], "runner_owned": [["python", "scripts/check_complexity.py"], ["python", "scripts/check_coverage.py"]]}
+  system: {"in_session": [["python", "-m", "compileall", "-q", "genesis_wp", "scripts", "tests"], ["python", "-m", "pytest"]], "runner_owned": [["python", "scripts/check_complexity.py"], ["python", "scripts/check_coverage.py"]]}
+
+# Argv that openbrain-client merge runs from the primary checkout on main; the client appends
+# the commit SHA it resolved from branch-or-ref (requirement-34). One line of JSON flow style.
+merge_command: ["bash", "scripts/merge_unit.sh"]

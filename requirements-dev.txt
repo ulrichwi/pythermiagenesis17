@@ -1,0 +1,22 @@
+# Development and test dependencies; installed into .venv by scripts/setup-as-user.sh.
+# Runtime dependencies live in setup.py.
+
+# Pinned to the exact versions Home Assistant 2026.10 ships, so tests run what HA runs.
+# Bump together with HA. (The library itself declares ranges in setup.py.)
+# pymodbus: emulator server; SimDevice/SimData need >= 3.12.
+pymodbus==3.13.1
+# modbus-connection: Home Assistant's Modbus connection layer.
+modbus-connection[pymodbus]==4.12.3
+
+pytest
+pytest-asyncio
+pytest-cov
+
+# Complexity gate stage (scripts/check_complexity.py). Pinned: a new release may score
+# the same code differently, and the gate must not move without a change request.
+radon==6.0.1        # cyclomatic, MIT
+complexipy==8.3.0   # cognitive, MIT
+
+# Offline package builds in tests (pip wheel --no-build-isolation, setup.py sdist)
+setuptools
+wheel
