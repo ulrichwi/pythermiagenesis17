@@ -12,7 +12,7 @@
 - `genesis_wp/write_guard.py` (new): `WritePolicy` (`skip_unchanged=True`, `min_interval_s=60`, `max_writes_per_day=24`), `validate_writable`, `WriteGuard`, `RECOMMENDED_WRITABLE_REGISTERS` (WPE-I holding 5 room set point, 22/23 hot water start/stop).
 - `genesis_wp/__init__.py` hooks: exceptions `GenesisWriteNotEnabledError(GenesisReadOnlyError)` and `GenesisWriteLimitError`, `_make_write_guard`, constructor keywords `writable_registers`/`write_policy`, properties `writable_registers`/`write_policy`/`writes_remaining`, two calls in `_set_data`.
 - Guard is active only when `writable_registers` or `write_policy` is given (both require `read_only=False`); otherwise upstream behavior is unchanged.
-- Order in `_set_data`: read-only → register writable → enabled → payload → unchanged skip → limits → `valid_when` → write. Attempts are counted when sent. Counters are in memory only.
+- Order in `_set_data`: read-only → register writable → enabled → payload → unchanged skip → limits → `valid_when` → write. Attempts are counted when sent, even if they fail (daily cap and `min_interval_s`). Only a write the device acknowledged (`WriteGuard.confirm`) is taken as the held value for `skip_unchanged`, and it overrides the cached read until the next read (PR #7 fixes). Counters are in memory only.
 - Tests: `tests/test_write_guard.py` (mock unit + emulator). README section "Write access at your own risk", fork note and credits. Agent rules in `.github/` (David's `CLAUDE.md` untouched).
 
 ## Follow-ups

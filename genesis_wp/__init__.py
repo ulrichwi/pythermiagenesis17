@@ -509,6 +509,8 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
                 _LOGGER.debug("Write of %s refused with Modbus exception code %s", register, failure.exception_code)
             # Raised outside the except block, so the chain carries no transport text (requirement-9).
             raise self._connection_failed("Failed to write to", failure) from None
+        if self._write_guard is not None:
+            self._write_guard.confirm(register, payload, self._raw)
         return value
 
     def _check_write_enabled(self, register):
@@ -531,7 +533,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         message = guard.limit(register)
         if message is not None:
             raise _refuse(GenesisWriteLimitError, message)
-        guard.record(register, payload, self._raw)
+        guard.record(register)
         return False
 
     # DHF-REQ: genesis-wp/requirement-33

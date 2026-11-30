@@ -6,10 +6,11 @@ Write paths run only against the emulator or the mock unit, never the real devic
 from __future__ import annotations
 
 import pytest
+from modbus_connection import ModbusConnectionError
 
 from genesis_wp import (
-    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaGenesis, WriteHistory,
-    WritePolicy,
+    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaConnectionError, ThermiaGenesis,
+    WriteHistory, WritePolicy,
 )
 from genesis_wp import write_guard
 from genesis_wp.const import (
@@ -107,6 +108,34 @@ async def test_a_read_after_the_write_decides_again(mock_modbus_unit, clock):
     await client.async_update(only_registers=[ROOM])
     await client.async_set(ROOM, 22.0)
     assert len(writes) == 2
+
+
+async def test_restoring_the_read_value_after_a_write_is_sent(mock_modbus_unit, clock):
+    """The confirmed write is newer than the cached read, so the older read value is not 'already held'."""
+    mock_modbus_unit.load_raw({"holding": {REGISTERS[ROOM][KEY_ADDRESS]: 2100}})
+    client = _guarded(mock_modbus_unit, min_interval_s=0)
+    await client.async_update(only_registers=[ROOM])
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 22.0)
+    await client.async_set(ROOM, 21.0)
+    assert [list(w.values) for w in writes] == [[2200], [2100]]
+
+
+async def test_failed_write_counts_but_is_not_treated_as_applied(mock_modbus_unit, clock):
+    address = REGISTERS[ROOM][KEY_ADDRESS]
+    mock_modbus_unit.fail_write(address, ModbusConnectionError("lost link"))
+    client = _guarded(mock_modbus_unit, min_interval_s=60)
+    with pytest.raises(ThermiaConnectionError):
+        await client.async_set(ROOM, 22.0)
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 1
+    with pytest.raises(GenesisWriteLimitError):  # the failed attempt still holds the interval
+        await client.async_set(ROOM, 22.0)
+    mock_modbus_unit.fail_write(address, None)
+    clock[0] += 60
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 22.0)
+    assert [list(w.values) for w in writes] == [[2200]]
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 2
 
 
 async def test_same_register_within_the_interval_is_refused(mock_modbus_unit, clock):

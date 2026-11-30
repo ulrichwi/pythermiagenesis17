@@ -69,8 +69,7 @@ class WritePolicy:
 
 
 @dataclass(frozen=True)
-class _LastWrite:
-    at: float
+class _AppliedWrite:
     payload: int
     raw_cache: dict  # the client's raw-word cache when written; a new read replaces it
 
@@ -84,8 +83,9 @@ class WriteHistory:
     """
 
     def __init__(self):
-        self.sent: deque[float] = deque()
-        self.last: dict[str, _LastWrite] = {}
+        self.sent: deque[float] = deque()  # times of every attempt sent, for the daily budget
+        self.attempted: dict[str, float] = {}  # register -> time of its last attempt, for the interval
+        self.applied: dict[str, _AppliedWrite] = {}  # register -> last write the device confirmed
 
 
 def validate_writable(registers, model) -> frozenset[str] | None:
@@ -112,7 +112,6 @@ class WriteGuard:
         self.policy = policy
         self.history = history if history is not None else WriteHistory()
         self._sent = self.history.sent
-        self._last = self.history.last
 
     def not_enabled(self, register) -> str | None:
         """A refusal message when the register was not enabled for writing."""
@@ -121,14 +120,18 @@ class WriteGuard:
         return f"refusing to write {register}: not enabled in writable_registers"
 
     def unchanged(self, register, payload, raw_cache) -> bool:
-        """True when the heat pump already holds ``payload``, by the last read or an unread-since write."""
+        """True when the heat pump already holds ``payload``.
+
+        A confirmed write since the last read is newer than that read and decides alone; a failed
+        attempt proves nothing. Without such a write, the last read decides.
+        """
         if not self.policy.skip_unchanged:
             return False
+        applied = self.history.applied.get(register)
+        if applied is not None and applied.raw_cache is raw_cache:
+            return applied.payload == int(payload)
         raw = raw_cache.get(register)
-        if raw is not None and int(raw) == int(payload):
-            return True
-        last = self._last.get(register)
-        return last is not None and last.raw_cache is raw_cache and last.payload == int(payload)
+        return raw is not None and int(raw) == int(payload)
 
     def limit(self, register) -> str | None:
         """A refusal message when a write now would exceed the policy."""
@@ -137,19 +140,24 @@ class WriteGuard:
             self._sent.popleft()
         if len(self._sent) >= self.policy.max_writes_per_day:
             return f"refusing to write {register}: {self.policy.max_writes_per_day} writes in the last 24 h"
-        last = self._last.get(register)
-        if last is not None and now - last.at < self.policy.min_interval_s:
-            return f"refusing to write {register}: written {now - last.at:.0f} s ago, minimum is {self.policy.min_interval_s:.0f} s"
+        last = self.history.attempted.get(register)
+        if last is not None and now - last < self.policy.min_interval_s:
+            return f"refusing to write {register}: written {now - last:.0f} s ago, minimum is {self.policy.min_interval_s:.0f} s"
         return None
 
-    def record(self, register, payload, raw_cache) -> None:
-        """Count a write that is about to be sent; counted even if the device then fails it."""
+    def record(self, register) -> None:
+        """Count an attempt that is about to be sent; counted even if it is then refused or fails."""
         now = _monotonic()
         self._sent.append(now)
-        self._last[register] = _LastWrite(now, int(payload), raw_cache)
+        self.history.attempted[register] = now
+        self.history.applied.pop(register, None)  # the device value is unknown until confirmed
         _LOGGER.info(
             "Write of %s accepted (%s of %s in 24 h)", register, len(self._sent), self.policy.max_writes_per_day
         )
+
+    def confirm(self, register, payload, raw_cache) -> None:
+        """Remember a value the device acknowledged, until the next read replaces ``raw_cache``."""
+        self.history.applied[register] = _AppliedWrite(int(payload), raw_cache)
 
     @property
     def writes_remaining(self) -> int:
