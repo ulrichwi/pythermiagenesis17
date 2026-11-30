@@ -27,5 +27,5 @@
 - `ClimateEntityFeature.TARGET_TEMPERATURE` (+ `TARGET_TEMPERATURE_RANGE`, `TURN_ON/OFF`) for the room set point.
 - `WaterHeaterEntityFeature.TARGET_TEMPERATURE`/`OPERATION_MODE` or two `number` entities (`NumberMode.BOX`/`SLIDER`) for hot water start/stop temperatures.
 - `homeassistant.helpers.debounce.Debouncer` to send only the final value.
-- Automations and scripts call services with a `Context` whose `user_id` is `None`; a UI action carries the user id → can be used to refuse automatic writes.
+- `Context.user_id` alone does **not** prove a direct UI action: scripts can preserve their caller's context and pass it to service calls (`homeassistant/helpers/script.py`, release 2026.11.3, lines 468 and 1095). The integration must validate the origin at the service boundary and reject ambiguous or automatic calls; do not treat a non-null user id as an automation block.
 - Opt-in: config/options flow step with liability notice and per-parameter checkboxes; map to the library's `read_only=False` and `writable_registers`.

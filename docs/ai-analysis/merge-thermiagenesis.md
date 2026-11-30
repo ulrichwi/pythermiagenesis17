@@ -5,7 +5,7 @@ Source: git history and PR #1 of `ulrichwi/thermiagenesis` (the original Copilot
 ## What happened
 
 1. PR #1 "Integrate really good fork from David Aggeler" → merge commit `fd6b04f` (2026-11-25). Parents: `b55fa58` (old CJNE-based state) and `e6bd084` (David's `main`, v0.4.2).
-2. From then on `main` is the trunk; `master` is stale. Remotes `upstream` (David) and `cjne`.
+2. From then on `main` is the trunk; `master` is stale. Remote names are clone-local configuration: check `git remote -v` rather than inferring them from the merge.
 3. Own commits after the merge:
    - `LICENSE`: added David and Ulrich notices; README: maintainer ulrichwi, credits for David, HACS URL.
    - `manifest.json`: codeowners `@ulrichwi`, documentation and issue tracker URLs.
@@ -25,4 +25,4 @@ Source: git history and PR #1 of `ulrichwi/thermiagenesis` (the original Copilot
 ## Open for thermiagenesis
 
 - Re-pin `manifest.json` to `ulrichwi/pythermiagenesis17@<sha on main>` once the write guard is published.
-- Add the write opt-in (options flow, liability notice, per-parameter enablement), climate/water-heater/number entities that write only on user actions (`context.user_id`), debounced.
+- Add the write opt-in (options flow, liability notice, per-parameter enablement), climate/water-heater/number entities that write only on verified direct user actions, debounced. `context.user_id` alone is not sufficient; see `home-assistant.md`.
