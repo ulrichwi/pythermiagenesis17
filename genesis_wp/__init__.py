@@ -148,8 +148,9 @@ def _holding_payload(register, meta, value, model) -> int:
 def _make_write_guard(read_only, writable_registers, write_policy, model) -> WriteGuard | None:
     """The client's write guard (pythermiagenesis17); ``None`` keeps the upstream write behavior.
 
-    Enabling registers or passing a policy turns the guard on; enabled registers without a
-    policy get the default ``WritePolicy``. Both need ``read_only=False``.
+    Enabling registers or passing a policy turns the guard on; a policy requires an explicit
+    register allowlist, and enabled registers without a policy get the default ``WritePolicy``.
+    Both need ``read_only=False``.
     """
     if writable_registers is None and write_policy is None:
         return None
@@ -157,6 +158,8 @@ def _make_write_guard(read_only, writable_registers, write_policy, model) -> Wri
         raise ValueError("writable_registers and write_policy need read_only=False")
     if write_policy is not None and not isinstance(write_policy, WritePolicy):
         raise ValueError(f"write_policy must be a WritePolicy, not {type(write_policy).__name__}")
+    if write_policy is not None and writable_registers is None:
+        raise ValueError("write_policy needs writable_registers")
     return WriteGuard(validate_writable(writable_registers, model), write_policy or WritePolicy())
 
 

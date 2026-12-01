@@ -135,7 +135,7 @@ Writes need two deliberate steps, and both are off by default:
 
 `genesis_wp.write_guard.RECOMMENDED_WRITABLE_REGISTERS` names the settings a user typically changes by hand. For the Stiebel Eltron WPE-I these are the room set point (`holding_comfort_wheel_setting`, holding 5) and the hot water start and stop temperatures (`holding_start_temperature_tap_water` / `holding_stop_temperature_tap_water`, holding 22 and 23), all listed in Stiebel's WPE-I Modbus document. Nothing is enabled until you pass it.
 
-With `writable_registers` (or a `write_policy`) the client also protects the flash memory against automatic or repeated writes, using `WritePolicy`:
+With `writable_registers` the client also protects the flash memory against automatic or repeated writes, using `WritePolicy`. A custom `write_policy` requires an explicit `writable_registers` allowlist:
 
 | Field | Default | Effect |
 |---|---|---|

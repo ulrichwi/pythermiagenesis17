@@ -143,12 +143,15 @@ async def test_skip_unchanged_can_be_switched_off(mock_modbus_unit, clock):
     assert len(writes) == 2
 
 
-async def test_policy_alone_guards_every_register(mock_modbus_unit, clock):
-    client = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
-                            write_policy=WritePolicy(max_writes_per_day=1))
-    assert client.writable_registers is None
-    await client.async_set(ATTR_COIL_ENABLE_TAP_WATER, 1)
-    with pytest.raises(GenesisWriteLimitError):
+def test_policy_requires_an_explicit_writable_register_allowlist(mock_modbus_unit):
+    with pytest.raises(ValueError, match="writable_registers"):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
+                       write_policy=WritePolicy(max_writes_per_day=1))
+
+
+async def test_empty_allowlist_refuses_every_register(mock_modbus_unit, clock):
+    client = _guarded(mock_modbus_unit, registers=())
+    with pytest.raises(GenesisWriteNotEnabledError):
         await client.async_set(ROOM, 21.0)
 
 
