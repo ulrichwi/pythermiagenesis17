@@ -533,7 +533,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         message = guard.limit(register)
         if message is not None:
             raise _refuse(GenesisWriteLimitError, message)
-        guard.record(register)
+        guard.record(register, self._raw)
         return False
 
     # DHF-REQ: genesis-wp/requirement-33

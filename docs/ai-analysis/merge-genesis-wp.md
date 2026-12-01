@@ -14,6 +14,7 @@
 - Guard is active only when `writable_registers` or `write_policy` is given (both require `read_only=False`); otherwise upstream behavior is unchanged.
 - Order in `_set_data`: read-only → register writable → enabled → payload → unchanged skip → limits → `valid_when` → write. Attempts are counted when sent, even if they fail (daily cap and `min_interval_s`). Only a write the device acknowledged (`WriteGuard.confirm`) is taken as the held value for `skip_unchanged`, and it overrides the cached read until the next read (PR #7 fixes). Counters are in memory only.
 - Tests: `tests/test_write_guard.py` (mock unit + emulator). README section "Write access at your own risk", fork note and credits. Agent rules in `.github/` (David's `CLAUDE.md` untouched).
+- Further PR #7 review: a failed write also invalidates the older read used by `skip_unchanged`; a fresh read or acknowledgment is required before skipping again. Shared history with a stricter policy reports zero remaining writes rather than a negative number. Guard configuration rejects non-boolean `skip_unchanged` and malformed register collections with `ValueError`.
 
 ## Follow-ups
 
