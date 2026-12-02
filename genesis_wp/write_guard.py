@@ -21,12 +21,16 @@ from .const import (
     ATTR_HOLDING_COMFORT_WHEEL_SETTING,
     ATTR_HOLDING_START_TEMPERATURE_TAP_WATER,
     ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER,
+    KEY_DATATYPE,
     KEY_REG_TYPE,
+    KEY_SCALE,
     MODEL_STIEBEL_WPE_I_071,
     REG_COIL,
     REG_HOLDING,
     REGISTERS,
+    TYPE_INT,
 )
+from .setting_limits import check_value, setting_limit
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -163,9 +167,36 @@ class WriteGuard:
         """Remember a value the device acknowledged, until the next read replaces ``raw_cache``."""
         self.history.applied[register] = _AppliedWrite(int(payload), raw_cache)
 
+    def out_of_limits(self, model, register, value, data, raw_cache) -> str | None:
+        """A refusal message when ``value`` breaks the model's setting limits (setting_limits.py)."""
+        limit = setting_limit(model, register)
+        if limit is None:
+            return None
+        partner_value = None if limit.partner is None else self._current(limit.partner, data, raw_cache)
+        return check_value(limit, register, value, partner_value)
+
+    def _current(self, register, data, raw_cache) -> float | None:
+        """The register's value by a confirmed write since the last read, else by that read; None if unknown."""
+        applied = self.history.applied.get(register)
+        if applied is not None and applied.raw_cache is raw_cache:
+            return None if applied.payload is None else _word_value(register, applied.payload)
+        value = data.get(register)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
     @property
     def writes_remaining(self) -> int:
         """Writes still allowed in the current rolling 24 hours."""
         now = _monotonic()
         used = sum(1 for at in self._sent if now - at < DAY_S)
         return max(0, self.policy.max_writes_per_day - used)
+
+
+def _word_value(register, payload) -> float:
+    """The value of a holding word the client sent for ``register``."""
+    meta = REGISTERS[register]
+    word = int(payload)
+    if meta[KEY_DATATYPE] == TYPE_INT and word > 0x7FFF:
+        word -= 0x10000
+    return word / meta[KEY_SCALE]

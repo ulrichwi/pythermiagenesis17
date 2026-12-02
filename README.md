@@ -145,6 +145,16 @@ With `writable_registers` (or a `write_policy`) the client also protects the fla
 
 `skip_unchanged` must be a boolean. After an attempted write fails, the older read is no longer evidence that the device still holds that value: only a new read or a confirmed write can enable skipping again. If a replacement client uses a stricter daily policy than the shared history already consumed, `writes_remaining` is zero and further writes are refused.
 
+While the guard is on, the values of these settings are also limited for the Stiebel Eltron WPE-I 07.1 Plus (`genesis_wp.setting_limits.SETTING_LIMITS`; source: the manufacturer's app, as recorded by the plant owner). A value outside them raises `GenesisWriteRangeError` (a `GenesisInvalidWriteError`) before anything is sent:
+
+| Setting | Register | Range | Step |
+|---|---|---|---|
+| Room set point | `holding_comfort_wheel_setting` | 10–30 °C | 0.5 K |
+| Hot water start temperature | `holding_start_temperature_tap_water` | from 25 °C, at least 5 K below the stop temperature | 0.5 K |
+| Hot water stop temperature | `holding_stop_temperature_tap_water` | up to 65 °C (from 30 °C), at least 5 K above the start temperature | 0.5 K |
+
+The 5 K gap needs the other temperature from the last read, or from a confirmed write since; while it is unknown, for example before the first read or after a failed write, the write is refused. `setting_bounds(model, register, partner_value)` returns the range for a consumer's input field.
+
 ```python
 from genesis_wp import ThermiaGenesis, WritePolicy
 from genesis_wp.write_guard import RECOMMENDED_WRITABLE_REGISTERS
@@ -165,7 +175,7 @@ All upstream checks (value, scale, range, enum, valid-when) still apply. A write
 
 genesis-wp is a fork of [ulrichwi/pythermiagenesis17](https://github.com/ulrichwi/pythermiagenesis17) (Genesis 17.1 and the Stiebel WPE-I model), which is itself a fork of [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis). Thanks to both authors. Both upstream libraries install the module `pythermiagenesis`; genesis-wp uses its own module name, so it can be installed next to either of them, for example in a Home Assistant environment. MIT licensed, like its sources (see `LICENSE`).
 
-In `ulrichwi/pythermiagenesis17`, this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard after the merge (`genesis_wp/write_guard.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
+In `ulrichwi/pythermiagenesis17`, this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard with its setting limits after the merge (`genesis_wp/write_guard.py`, `genesis_wp/setting_limits.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
 
 ## documentation
 Supports Thermia Modbus protocol up to V17.1
