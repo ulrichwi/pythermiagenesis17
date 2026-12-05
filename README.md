@@ -143,6 +143,8 @@ With `writable_registers` (or a `write_policy`) the client also protects the fla
 | `min_interval_s` | `60` | Shortest time between two writes of the same register; a faster write raises `GenesisWriteLimitError`. |
 | `max_writes_per_day` | `24` | Writes of the client in any rolling 24 hours, over all registers; one more raises `GenesisWriteLimitError`. |
 
+`skip_unchanged` must be a boolean. After an attempted write fails, the older read is no longer evidence that the device still holds that value: only a new read or a confirmed write can enable skipping again. If a replacement client uses a stricter daily policy than the shared history already consumed, `writes_remaining` is zero and further writes are refused.
+
 ```python
 from genesis_wp import ThermiaGenesis, WritePolicy
 from genesis_wp.write_guard import RECOMMENDED_WRITABLE_REGISTERS
@@ -157,7 +159,7 @@ await thermia.async_set("holding_start_temperature_tap_water", 45.0)
 thermia.writes_remaining  # writes left in the current 24 hours
 ```
 
-All upstream checks (value, scale, range, enum, valid-when) still apply. A write is counted when it is sent, even if the device then fails it. The counters live in the client and restart with it. The library cannot tell a user from an automation: a consumer such as a Home Assistant integration must itself send only explicit user actions, debounced to the final value, and never write from a polling loop or an automation. Without `writable_registers` and `write_policy` the client behaves exactly like upstream genesis-wp.
+All upstream checks (value, scale, range, enum, valid-when) still apply. A write is counted when it is sent, even if the device then fails it; only a write the device acknowledged is taken as the value it holds, and it stays newer than the last read until the next read. The counters live in memory only. A consumer that replaces its client, for example on a Home Assistant config-entry reload, passes `write_history=old_client.write_history` to the new client so the limits keep counting; a process restart resets them. The library cannot tell a user from an automation: a consumer such as a Home Assistant integration must itself send only explicit user actions, debounced to the final value, and never write from a polling loop or an automation. Without `writable_registers` and `write_policy` the client behaves exactly like upstream genesis-wp.
 
 ### Lineage and license
 
