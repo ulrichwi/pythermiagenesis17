@@ -26,7 +26,7 @@ from . import capabilities as _capabilities
 from .capabilities import ABSENT, PRESENT, UNKNOWN, Capability
 from .groups import register_category, register_concerns, register_group, register_role
 from .redaction import RedactionHandle, redact_transport_host
-from .write_guard import RECOMMENDED_WRITABLE_REGISTERS, WriteGuard, WritePolicy, validate_writable
+from .write_guard import RECOMMENDED_WRITABLE_REGISTERS, WriteGuard, WriteHistory, WritePolicy, validate_writable
 from ._version import version as _installed_version
 
 #: MAJOR.MINOR.PATCH.BUILD, from the one version accessor (requirement-48).
@@ -145,14 +145,18 @@ def _holding_payload(register, meta, value, model) -> int:
     return num_to_bin(word)
 
 
-def _make_write_guard(read_only, writable_registers, write_policy, model) -> WriteGuard | None:
+def _make_write_guard(read_only, writable_registers, write_policy, model, write_history=None) -> WriteGuard | None:
     """The client's write guard (pythermiagenesis17); ``None`` keeps the upstream write behavior.
 
-    Enabling registers or passing a policy turns the guard on; a policy requires an explicit
-    register allowlist, and enabled registers without a policy get the default ``WritePolicy``.
-    Both need ``read_only=False``.
+    An explicit register allowlist turns the guard on and requires ``read_only=False``.
+    Without a custom policy the guard uses the default ``WritePolicy``. A ``write_history``
+    from an earlier client keeps the limits counting across clients.
     """
+    if write_history is not None and not isinstance(write_history, WriteHistory):
+        raise ValueError(f"write_history must be a WriteHistory, not {type(write_history).__name__}")
     if writable_registers is None and write_policy is None:
+        if write_history is not None:
+            raise ValueError("write_history needs writable_registers")
         return None
     if read_only:
         raise ValueError("writable_registers and write_policy need read_only=False")
@@ -160,7 +164,7 @@ def _make_write_guard(read_only, writable_registers, write_policy, model) -> Wri
         raise ValueError(f"write_policy must be a WritePolicy, not {type(write_policy).__name__}")
     if write_policy is not None and writable_registers is None:
         raise ValueError("write_policy needs writable_registers")
-    return WriteGuard(validate_writable(writable_registers, model), write_policy or WritePolicy())
+    return WriteGuard(validate_writable(writable_registers, model), write_policy or WritePolicy(), write_history)
 
 
 def words_to_long(words, big_endian=True):
@@ -220,7 +224,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
     def __init__(self, host=None, port=502, kind="inverter", delay=0.1, max_registers=16, unit_id=1,
                  *, unit: ModbusUnit | None = None, timeout=DEFAULT_TIMEOUT, read_only=True,
                  capability_overrides=None, capabilities_seen=None,
-                 writable_registers=None, write_policy=None):
+                 writable_registers=None, write_policy=None, write_history=None):
         """Initialize."""
 
         if (host is None) == (unit is None):
@@ -232,7 +236,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         kind = normalized_kind
         self._read_only = bool(read_only)
         # pythermiagenesis17: per-register write enablement and flash-wear limits (write_guard.py).
-        self._write_guard = _make_write_guard(self._read_only, writable_registers, write_policy, kind)
+        self._write_guard = _make_write_guard(self._read_only, writable_registers, write_policy, kind, write_history)
         self.unread = set()  # registers the last update could not read (chunk refused by the device)
         # Plant capabilities after the last update (requirement-13), and enum labels (requirement-16).
         self.capabilities: dict[str, Capability] = {}
@@ -280,6 +284,11 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
     def writes_remaining(self) -> int | None:
         """Writes still allowed in the current rolling 24 hours; ``None`` without a write guard."""
         return self._write_guard.writes_remaining if self._write_guard else None
+
+    @property
+    def write_history(self) -> WriteHistory | None:
+        """The guard's write counters; pass them as ``write_history`` to the next client. ``None`` without a guard."""
+        return self._write_guard.history if self._write_guard else None
 
     async def _ensure_unit(self) -> ModbusUnit:
         """Return the unit to talk to, connecting our own connection if we own one."""
@@ -502,6 +511,8 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
                 _LOGGER.debug("Write of %s refused with Modbus exception code %s", register, failure.exception_code)
             # Raised outside the except block, so the chain carries no transport text (requirement-9).
             raise self._connection_failed("Failed to write to", failure) from None
+        if self._write_guard is not None:
+            self._write_guard.confirm(register, payload, self._raw)
         return value
 
     def _check_write_enabled(self, register):
@@ -524,7 +535,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         message = guard.limit(register)
         if message is not None:
             raise _refuse(GenesisWriteLimitError, message)
-        guard.record(register, payload, self._raw)
+        guard.record(register, self._raw)
         return False
 
     # DHF-REQ: genesis-wp/requirement-33

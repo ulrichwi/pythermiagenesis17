@@ -6,9 +6,11 @@ Write paths run only against the emulator or the mock unit, never the real devic
 from __future__ import annotations
 
 import pytest
+from modbus_connection import ModbusConnectionError
 
 from genesis_wp import (
-    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaGenesis, WritePolicy,
+    GenesisReadOnlyError, GenesisWriteLimitError, GenesisWriteNotEnabledError, ThermiaConnectionError, ThermiaGenesis,
+    WriteHistory, WritePolicy,
 )
 from genesis_wp import write_guard
 from genesis_wp.const import (
@@ -108,6 +110,66 @@ async def test_a_read_after_the_write_decides_again(mock_modbus_unit, clock):
     assert len(writes) == 2
 
 
+async def test_restoring_the_read_value_after_a_write_is_sent(mock_modbus_unit, clock):
+    """The confirmed write is newer than the cached read, so the older read value is not 'already held'."""
+    mock_modbus_unit.load_raw({"holding": {REGISTERS[ROOM][KEY_ADDRESS]: 2100}})
+    client = _guarded(mock_modbus_unit, min_interval_s=0)
+    await client.async_update(only_registers=[ROOM])
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 22.0)
+    await client.async_set(ROOM, 21.0)
+    assert [list(w.values) for w in writes] == [[2200], [2100]]
+
+
+async def test_failed_write_counts_but_is_not_treated_as_applied(mock_modbus_unit, clock):
+    address = REGISTERS[ROOM][KEY_ADDRESS]
+    mock_modbus_unit.fail_write(address, ModbusConnectionError("lost link"))
+    client = _guarded(mock_modbus_unit, min_interval_s=60)
+    with pytest.raises(ThermiaConnectionError):
+        await client.async_set(ROOM, 22.0)
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 1
+    with pytest.raises(GenesisWriteLimitError):  # the failed attempt still holds the interval
+        await client.async_set(ROOM, 22.0)
+    mock_modbus_unit.fail_write(address, None)
+    clock[0] += 60
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 22.0)
+    assert [list(w.values) for w in writes] == [[2200]]
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 2
+
+
+async def test_failed_write_invalidates_the_older_read(mock_modbus_unit, clock):
+    address = REGISTERS[ROOM][KEY_ADDRESS]
+    mock_modbus_unit.load_raw({"holding": {address: 2100}})
+    client = _guarded(mock_modbus_unit, min_interval_s=0)
+    await client.async_update(only_registers=[ROOM])
+    mock_modbus_unit.fail_write(address, ModbusConnectionError("acknowledgment lost"))
+    with pytest.raises(ThermiaConnectionError):
+        await client.async_set(ROOM, 22.0)
+    mock_modbus_unit.fail_write(address, None)
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 21.0)
+    assert [list(w.values) for w in writes] == [[2100]]
+    await client.async_set(ROOM, 21.0)
+    assert len(writes) == 1
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 2
+
+
+async def test_fresh_read_after_failed_write_can_skip_again(mock_modbus_unit, clock):
+    address = REGISTERS[ROOM][KEY_ADDRESS]
+    mock_modbus_unit.load_raw({"holding": {address: 2100}})
+    client = _guarded(mock_modbus_unit, min_interval_s=0)
+    mock_modbus_unit.fail_write(address, ModbusConnectionError("acknowledgment lost"))
+    with pytest.raises(ThermiaConnectionError):
+        await client.async_set(ROOM, 22.0)
+    mock_modbus_unit.fail_write(address, None)
+    await client.async_update(only_registers=[ROOM])
+    writes = _sent(mock_modbus_unit)
+    await client.async_set(ROOM, 21.0)
+    assert writes == []
+    assert client.writes_remaining == WritePolicy().max_writes_per_day - 1
+
+
 async def test_same_register_within_the_interval_is_refused(mock_modbus_unit, clock):
     writes = _sent(mock_modbus_unit)
     client = _guarded(mock_modbus_unit, min_interval_s=60)
@@ -155,9 +217,52 @@ async def test_empty_allowlist_refuses_every_register(mock_modbus_unit, clock):
         await client.async_set(ROOM, 21.0)
 
 
+async def test_shared_history_keeps_counting_in_the_next_client(mock_modbus_unit, clock):
+    """A consumer reload builds a new client; handing over the history keeps the limits."""
+    writes = _sent(mock_modbus_unit)
+    first = _guarded(mock_modbus_unit, max_writes_per_day=2)
+    await first.async_set(ROOM, 21.0)
+    history = first.write_history
+    second = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
+                            writable_registers=[ROOM, HOT_WATER_START],
+                            write_policy=WritePolicy(max_writes_per_day=2), write_history=history)
+    assert second.write_history is history and second.writes_remaining == 1
+    with pytest.raises(GenesisWriteLimitError):
+        await second.async_set(ROOM, 21.5)  # interval of the first client's write
+    await second.async_set(HOT_WATER_START, 45.0)
+    with pytest.raises(GenesisWriteLimitError):
+        await second.async_set(HOT_WATER_START, 46.0)
+    assert len(writes) == 2
+
+
+async def test_stricter_policy_on_shared_history_has_no_negative_budget(mock_modbus_unit, clock):
+    first = _guarded(mock_modbus_unit)
+    await first.async_set(ROOM, 21.0)
+    await first.async_set(HOT_WATER_START, 45.0)
+    second = ThermiaGenesis(
+        unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
+        writable_registers=[ROOM], write_policy=WritePolicy(max_writes_per_day=1),
+        write_history=first.write_history,
+    )
+    assert second.writes_remaining == 0
+    with pytest.raises(GenesisWriteLimitError):
+        await second.async_set(ROOM, 22.0)
+
+
 def test_client_without_guard_keeps_the_upstream_behavior(mock_modbus_unit):
     client = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, read_only=False)
     assert (client.writable_registers, client.write_policy, client.writes_remaining) == (None, None, None)
+    assert client.write_history is None
+
+
+@pytest.mark.parametrize("options", [
+    {"read_only": False, "write_history": WriteHistory()},  # no guard to attach it to
+    {"read_only": True, "writable_registers": [ROOM], "write_history": WriteHistory()},
+    {"read_only": False, "writable_registers": [ROOM], "write_history": {"sent": []}},
+])
+def test_invalid_write_history_is_refused(mock_modbus_unit, options):
+    with pytest.raises(ValueError):
+        ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, **options)
 
 
 @pytest.mark.parametrize("options", [
@@ -171,6 +276,9 @@ def test_guard_needs_the_global_opt_in(mock_modbus_unit, options):
 
 @pytest.mark.parametrize("registers", [
     ROOM,  # a string, not a collection
+    42,
+    [ROOM, 42],
+    [[ROOM]],
     ["no_such_register"],
     [ATTR_HOLDING_TWC_MIX_VALVE_SET_POINT],  # not defined for the WPE-I
     [ATTR_INPUT_OUTDOOR_TEMPERATURE],  # input registers cannot be written
@@ -183,6 +291,7 @@ def test_invalid_writable_registers_are_refused(mock_modbus_unit, registers):
 @pytest.mark.parametrize("policy", [
     {"min_interval_s": -1}, {"min_interval_s": float("nan")}, {"min_interval_s": True},
     {"max_writes_per_day": 0}, {"max_writes_per_day": 1.5}, {"max_writes_per_day": True},
+    {"skip_unchanged": "false"}, {"skip_unchanged": 0}, {"skip_unchanged": None},
 ])
 def test_invalid_policy_is_refused(policy):
     with pytest.raises(ValueError):
