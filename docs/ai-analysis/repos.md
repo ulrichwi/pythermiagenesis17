@@ -19,7 +19,7 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 ## ulrichwi/pythermiagenesis17
 
 - `master` (`37271c3`): module `pythermiagenesis`, distribution `pythermiagenesis17` on PyPI (workflow `python-publish.yml`), `pyModbusTCP==0.1.10`, Thermia protocol up to V17.1, models `mega`, `inverter`, `calibra_rxt`, `stiebel_wpe_i_07_1`, `MODEL_ALIASES`, write API `async_set` without guard. PRs #1-#4 merged, no issues.
-- `main`: merge commit `fcc037d` of `david-aggeler/genesis-wp@05c8661` (tree identical to David's), plus the opt-in write guard (`genesis_wp/write_guard.py`, see `merge-genesis-wp.md`). No PyPI publishing.
+- `main` (published, GitHub default still `master`): merge of `david-aggeler/genesis-wp` plus the opt-in write guard and WPE-I user-setting bounds. The pin update to `ff8e356` is in integration issue #9; see `merge-genesis-wp.md`. No PyPI publishing.
 
 ## david-aggeler/genesis-wp
 
@@ -42,5 +42,5 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 
 ## ulrichwi/thermiagenesis
 
-- `main` (`86b2bb0`, 425 commits) = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, still read-only, still pins David's genesis-wp.
+- `main` = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, still read-only; its library pin is being updated from the fork's `582a8ee` to `ff8e356` in issue #9.
 - Has `.github/copilot-instructions.md` and `.github/instructions/*` (source of this repo's rules).
