@@ -36,6 +36,7 @@ pytestmark = pytest.mark.writes
 
 ROOM = ATTR_HOLDING_COMFORT_WHEEL_SETTING
 HOT_WATER_START = ATTR_HOLDING_START_TEMPERATURE_TAP_WATER
+HOT_WATER_STOP = ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER
 
 
 @pytest.fixture
@@ -46,10 +47,12 @@ def clock(monkeypatch):
 
 
 def _guarded(unit, registers=(ROOM, HOT_WATER_START), **policy):
-    return ThermiaGenesis(
+    client = ThermiaGenesis(
         unit=unit, kind=WPE_I_KIND, delay=0, read_only=False,
         writable_registers=registers, write_policy=WritePolicy(**policy) if policy else None,
     )
+    client.data = {HOT_WATER_STOP: 55.0}  # the hot water start limit needs a known stop temperature
+    return client
 
 
 def _sent(unit):
@@ -226,6 +229,7 @@ async def test_shared_history_keeps_counting_in_the_next_client(mock_modbus_unit
     second = ThermiaGenesis(unit=mock_modbus_unit, kind=WPE_I_KIND, delay=0, read_only=False,
                             writable_registers=[ROOM, HOT_WATER_START],
                             write_policy=WritePolicy(max_writes_per_day=2), write_history=history)
+    second.data = {HOT_WATER_STOP: 55.0}
     assert second.write_history is history and second.writes_remaining == 1
     with pytest.raises(GenesisWriteLimitError):
         await second.async_set(ROOM, 21.5)  # interval of the first client's write
@@ -316,6 +320,7 @@ async def test_emulator_receives_each_recommended_setting_once(start_emulator, c
     client = emulator_client(emu.host, port=emu.port, kind=WPE_I_KIND, delay=0, read_only=False,
                              writable_registers=RECOMMENDED_WRITABLE_REGISTERS[WPE_I_KIND])
     try:
+        await client.async_update(only_registers=[HOT_WATER_START, HOT_WATER_STOP])  # 40.0 / 57.0 °C
         for name, value in ((ROOM, 21.5), (HOT_WATER_START, 44.0), (ATTR_HOLDING_STOP_TEMPERATURE_TAP_WATER, 50.0)):
             await client.async_set(name, value)
             await client.async_set(name, value)  # a repeated call is dropped, not sent

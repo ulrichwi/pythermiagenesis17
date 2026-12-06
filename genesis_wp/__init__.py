@@ -70,6 +70,10 @@ class GenesisWriteNotEnabledError(GenesisReadOnlyError):
     """A write named a register that is not in the client's ``writable_registers``."""
 
 
+class GenesisWriteRangeError(GenesisInvalidWriteError):
+    """A write's value is outside the setting limits of ``genesis_wp.setting_limits``."""
+
+
 class GenesisWriteLimitError(ThermiaException):
     """A write would exceed the client's ``WritePolicy`` (flash-wear protection)."""
 
@@ -485,6 +489,7 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
             payload = _coil_payload(register, value)
         else:
             payload = _holding_payload(register, meta, value, self._kind)
+        self._check_setting_limits(register, value)
         if self._write_guard_skips(register, payload):
             return value
 
@@ -492,7 +497,8 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         unit = await self._ensure_unit()
 
         await asyncio.sleep(self._delay)
-        # A concurrent update can invalidate the selector during either await above.
+        # A concurrent update can invalidate the selector or setting limits during either await above.
+        self._check_setting_limits(register, value)
         self._validate_write_condition(register, meta)
         failure = None
         try:
@@ -520,6 +526,13 @@ class ThermiaGenesis:  # pylint:disable=too-many-instance-attributes
         message = self._write_guard.not_enabled(register) if self._write_guard else None
         if message is not None:
             raise _refuse(GenesisWriteNotEnabledError, message)
+
+    def _check_setting_limits(self, register, value):
+        """Refuse a value outside the model's setting limits while the write guard is on (pythermiagenesis17)."""
+        guard = self._write_guard
+        message = guard.out_of_limits(self._kind, register, value, self.data, self._raw) if guard else None
+        if message is not None:
+            raise _refuse(GenesisWriteRangeError, message)
 
     def _write_guard_skips(self, register, payload) -> bool:
         """True to drop a write the heat pump already holds; refuse one over the limits, else reserve it.
