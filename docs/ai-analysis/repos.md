@@ -20,7 +20,7 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 ## ulrichwi/genesis-wp (formerly ulrichwi/pythermiagenesis17)
 
 - `master` (`37271c3`): module `pythermiagenesis`, distribution `pythermiagenesis17` on PyPI (workflow `python-publish.yml`), `pyModbusTCP==0.1.10`, Thermia protocol up to V17.1, models `mega`, `inverter`, `calibra_rxt`, `stiebel_wpe_i_07_1`, `MODEL_ALIASES`, write API `async_set` without guard. PRs #1-#4 merged, no issues.
-- `main` (GitHub default since 2026-12-06): merge of `david-aggeler/genesis-wp` plus the opt-in write guard and WPE-I user-setting bounds; see `merge-genesis-wp.md`. First own release `v0.5.0` is prepared in issue #18. No PyPI publishing.
+- `main` (GitHub default since 2026-12-06): merge of `david-aggeler/genesis-wp` plus the opt-in write guard and WPE-I user-setting bounds; see `merge-genesis-wp.md`. First own release `v0.5.0` (tag on `95c095e`, issues #18 and #20). No PyPI publishing.
 
 ## david-aggeler/genesis-wp
 
@@ -43,5 +43,5 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 
 ## ulrichwi/genesis-wp-ha (formerly ulrichwi/thermiagenesis)
 
-- `main` = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, read-only by default with an explicit write opt-in; pins the library at `ff8e356` (PR #11). First own HACS release `v0.5.0` is prepared in issue #12.
+- `main` = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, read-only by default with an explicit write opt-in; pins the library tag `v0.5.0` at `95c095e` (issue #12). First own HACS release `v0.5.0`, display name "Genesis WP (Stiebel WPE-I fork)"; same domain as David's integration, so only one of the two can be installed.
 - Has `.github/copilot-instructions.md` and `.github/instructions/*` (source of this repo's rules).

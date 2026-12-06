@@ -24,5 +24,5 @@ Source: git history and PR #1 of `ulrichwi/genesis-wp-ha` (the original Copilot 
 
 ## Open for genesis-wp-ha
 
-- The pin to `ff8e356` (WPE-I setting limits) is merged (issue #9, PR #11). Next: pin the commit of the library tag `v0.5.0` and publish the first own HACS release (issue #12).
+- The pin to `ff8e356` (WPE-I setting limits) was merged in issue #9, PR #11; issue #12 pins the library tag `v0.5.0` (`95c095e`) and publishes the first own HACS release `v0.5.0`.
 - Write opt-in (options flow, liability notice, per-parameter enablement): implemented in issue #3. Writes must stay limited to verified direct user actions, debounced; `context.user_id` alone is not sufficient, see `home-assistant.md`.
