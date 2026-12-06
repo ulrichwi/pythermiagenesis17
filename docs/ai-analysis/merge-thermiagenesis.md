@@ -1,6 +1,6 @@
-# Merge of genesis-wp-ha into ulrichwi/thermiagenesis (analysis 2026-11-30)
+# Merge of genesis-wp-ha into ulrichwi/genesis-wp-ha, formerly ulrichwi/thermiagenesis (analysis 2026-11-30)
 
-Source: git history and PR #1 of `ulrichwi/thermiagenesis` (the original Copilot sessions ran on another machine and were not retrievable).
+Source: git history and PR #1 of `ulrichwi/genesis-wp-ha` (the original Copilot sessions ran on another machine and were not retrievable).
 
 ## What happened
 
@@ -22,7 +22,7 @@ Source: git history and PR #1 of `ulrichwi/thermiagenesis` (the original Copilot
 - Do not flip `read_only` defaults; add an explicit opt-in instead.
 - Credit David in README and keep all copyright notices.
 
-## Open for thermiagenesis
+## Open for genesis-wp-ha
 
-- Re-pin `manifest.json` and `requirements_test.txt` from the fork's `582a8ee` to `ff8e356` to consume the WPE-I setting limits; tracked by issue #9.
-- Add the write opt-in (options flow, liability notice, per-parameter enablement), climate/water-heater/number entities that write only on verified direct user actions, debounced. `context.user_id` alone is not sufficient; see `home-assistant.md`.
+- The pin to `ff8e356` (WPE-I setting limits) is merged (issue #9, PR #11). Next: pin the commit of the library tag `v0.5.0` and publish the first own HACS release (issue #12).
+- Write opt-in (options flow, liability notice, per-parameter enablement): implemented in issue #3. Writes must stay limited to verified direct user actions, debounced; `context.user_id` alone is not sufficient, see `home-assistant.md`.

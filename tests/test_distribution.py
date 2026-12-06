@@ -28,6 +28,7 @@ _UPLOAD_MARKERS = (
 _SCAN_EXEMPT = {"tests/test_distribution.py", ".claude/skills/publish/SKILL.md"}
 _PIP_INSTALL = re.compile(r"pip3?\s+install\s+(?P<args>.+)")
 _GIT_SOURCE = "git+https://github.com/david-aggeler/genesis-wp@"
+_FORK_GIT_SOURCE = "git+https://github.com/ulrichwi/genesis-wp@"
 
 
 def _tracked_files() -> list[str]:
@@ -68,7 +69,7 @@ def _is_git_or_local(args: str) -> bool:
     for word in sources:
         if word == "-e":
             continue
-        if word.startswith(_GIT_SOURCE) or word.startswith((".", "/")):
+        if word.startswith((_GIT_SOURCE, _FORK_GIT_SOURCE)) or word.startswith((".", "/")):
             return True
     return False
 
@@ -93,4 +94,6 @@ def test_install_check_rejects_a_bare_package_name():
     assert not _is_git_or_local("genesis-wp")
     assert not _is_git_or_local("genesis-wp[emulator]==0.4.0")
     assert _is_git_or_local(f"{_GIT_SOURCE}v0.4.0")
+    assert _is_git_or_local(f"{_FORK_GIT_SOURCE}main")
+    assert not _is_git_or_local("git+https://github.com/example/genesis-wp@main")
     assert _is_git_or_local('-e ".[emulator]"')
