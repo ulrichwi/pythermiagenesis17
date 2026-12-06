@@ -53,6 +53,17 @@ Priority: safety > correctness > understanding of the repository > minimal chang
 - Known environment failure: `tests/test_live_target.py` fails in containers where connections to `127.0.0.2` are refused; not a code defect.
 - Gates: `.venv/bin/python scripts/check_complexity.py` (<= 15 cyclomatic and cognitive) and `.venv/bin/python scripts/check_coverage.py` (>= 90 %).
 - Working files go into `scratchpad/` (gitignored).
+- Packaging files are `setup.py`, `setup.cfg`, `requirements.txt`, `requirements-dev.txt` (hyphen) and `pytest.ini`; there is no `pyproject.toml` and no `.github/workflows`.
+
+## Windows host and WSL (learned from failed tool calls; follow them to avoid retries)
+
+Applies only to an agent running on the owner's Windows host with PowerShell and WSL. Agents on Linux/macOS or in GitHub-hosted runners ignore this section.
+
+- The Windows clone (`C:\Users\ulric\src\repos\pythermiagenesis17`) has no `.venv`; tests run only in WSL distro `Ubuntu` (user `ulrichw`), clone `~/pythermiagenesis17` with `.venv` (has `pip`). That clone only sees committed work and may be on another branch: check `git status`/branch first, or use `git worktree add --detach ~/lib-<name> <ref>` after `git fetch`.
+- **Never inline shell code in `wsl ... bash -c "..."`** (PowerShell expands `$...` and splits nested quotes, `|`, `(`). Write `scratchpad\<name>.sh` with the `create` tool and run `wsl -d Ubuntu -- bash -c "tr -d '\r' < /mnt/c/Users/ulric/src/repos/pythermiagenesis17/scratchpad/<name>.sh > ~/<name>.sh && bash ~/<name>.sh"`. No `rg` in WSL (use `grep -rn`).
+- Do not run tests on `/mnt/c` (CRLF, slow I/O) and do not test source via `PYTHONPATH` against another venv: an installed `genesis-wp` shadows it, and `genesis_wp/_version.py` needs a git checkout or `VERSION`.
+- PowerShell 5.1: no `2>&1` on native commands (`git`, `gh`), check `$LASTEXITCODE`; with `gh` use `--json ... | ConvertFrom-Json` instead of `--jq` with spaces or quotes.
+- Library changes are verified for the consumer by installing the commit into the integration's WSL venv: `~/.local/bin/uv pip install --python .venv/bin/python --force-reinstall --no-deps "genesis-wp[emulator] @ git+https://github.com/ulrichwi/genesis-wp@<SHA>"` (the SHA must be pushed).
 
 ## Code conventions
 
