@@ -19,5 +19,5 @@
 ## Follow-ups
 
 - Write counters stay in memory (decision 2026-11-30): restarts are rare and the daily cap allows ~8,800 writes/year anyway; loops are still stopped by `skip_unchanged` and `min_interval_s`. The HA part keeps one `WriteHistory` per config entry and passes it as `write_history` to each new client (issue #6), so a reload does not reset the counters.
-- Per-register set-point limits (must be traceable to the protocol document).
-- HA part in `ulrichwi/thermiagenesis` (see `merge-thermiagenesis.md`).
+- The WPE-I user-setting limits are implemented in `genesis_wp/setting_limits.py` (commit `22ac212`); `_set_data` rechecks them immediately before writing after any awaits (commit `6f0c27b`). The full library state through `ff8e356` passed 890 tests with 94.73% coverage.
+- HA integration pin update to `ff8e356` is tracked by `ulrichwi/thermiagenesis#9` (see `merge-thermiagenesis.md`).

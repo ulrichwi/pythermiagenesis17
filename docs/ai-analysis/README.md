@@ -2,7 +2,7 @@
 
 Cached analysis results for AI agents (and humans), so related repositories and Home Assistant need not be re-analyzed in every session. Keep the copies in `ulrichwi/pythermiagenesis17` and `ulrichwi/thermiagenesis` synchronized when updating the analysis.
 
-Publication state at this snapshot: the library's new `main` exists locally only; GitHub still has `master` as its default branch. The integration copy is prepared on `docs/ai-analysis`, not yet merged into `main`. A missing remote `main` for the library is therefore expected, not evidence that its merge was published.
+Publication state at this snapshot: the library's `main` is published, while GitHub still uses the legacy `master` as its default branch. The integration's `main` is the trunk. Integration issue #9 updates its library pin from `582a8ee` to `ff8e356`.
 
 | File | Content |
 |---|---|
@@ -16,7 +16,7 @@ Publication state at this snapshot: the library's new `main` exists locally only
 | Repository | Branch | Last checked commit |
 |---|---|---|
 | `CJNE/pythermiagenesis` | `master` | `25871d3` (2026-11-30, 0.1.10) |
-| `ulrichwi/pythermiagenesis17` | remote `master` / local `main` | `37271c3` / merge `fcc037d`, guard `5924df7`, analysis `3ae852d` |
+| `ulrichwi/pythermiagenesis17` | remote/local `main` (default remains `master`) | `ff8e356` (2026-12-06); setting limits `22ac212`, pre-write recheck `6f0c27b` |
 | `david-aggeler/genesis-wp` | `main` | `05c8661` (2026-11-24, VERSION 0.4.2) |
 | `CJNE/thermiagenesis` | `master` | `8d8da25` (2026-11-30) |
 | `ulrichwi/thermiagenesis` | `main` | `86b2bb0` (2026-11-27) |
