@@ -350,6 +350,11 @@ them, not the session that wrote the code (`transition_gates` in `openbrain-clie
 Both exit non-zero on a failure. The complexity check also fails on a file it cannot parse,
 such as one that starts with a byte order mark.
 
+[Library CI](.github/workflows/ci.yml) also runs both checks on GitHub-hosted Ubuntu
+with Python 3.14 for pull requests targeting `main`, pushes to `main`, and manual
+dispatch. The coverage check runs the full suite once against the loopback emulator.
+GitHub Actions supplements the local gates; it does not replace them.
+
 ### Running the tests against the real heat pump
 
 The plant read tests also run, read-only, against the real heat pump. A plant read test is

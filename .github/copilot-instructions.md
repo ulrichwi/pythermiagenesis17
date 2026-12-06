@@ -53,7 +53,7 @@ Priority: safety > correctness > understanding of the repository > minimal chang
 - Known environment failure: `tests/test_live_target.py` fails in containers where connections to `127.0.0.2` are refused; not a code defect.
 - Gates: `.venv/bin/python scripts/check_complexity.py` (<= 15 cyclomatic and cognitive) and `.venv/bin/python scripts/check_coverage.py` (>= 90 %).
 - Working files go into `scratchpad/` (gitignored).
-- Packaging files are `setup.py`, `setup.cfg`, `requirements.txt`, `requirements-dev.txt` (hyphen) and `pytest.ini`; there is no `pyproject.toml` and no `.github/workflows`.
+- Packaging and test files are `setup.py`, `setup.cfg`, `requirements.txt`, `requirements-dev.txt` (hyphen) and `pytest.ini`; there is no `pyproject.toml`. GitHub Actions mirrors the complexity and coverage checks in `.github/workflows/ci.yml`; it does not replace the local gates.
 
 ## Windows host and WSL (learned from failed tool calls; follow them to avoid retries)
 
