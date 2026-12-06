@@ -1,13 +1,13 @@
-# Repository rules (ulrichwi/pythermiagenesis17, branch `main`)
+# Repository rules (ulrichwi/genesis-wp, formerly ulrichwi/pythermiagenesis17, branch `main`)
 
-Supplements the user-level general rules. Adapted from the rules of `ulrichwi/thermiagenesis`.
+Supplements the user-level general rules. Adapted from the rules of `ulrichwi/genesis-wp-ha`.
 Priority: safety > correctness > understanding of the repository > minimal changes > token efficiency.
 
 ## What this repository is
 
 - Since the merge of [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp), the trunk is `main`: David Aggeler's async library `genesis_wp` (distribution `genesis-wp`, Python >= 3.12, Modbus via Home Assistant's `modbus-connection`) with a Modbus TCP emulator, plus one fork addition: the opt-in write guard `genesis_wp/write_guard.py`.
 - `master` keeps the pre-merge library (`pythermiagenesis`, `pyModbusTCP`, PyPI `pythermiagenesis17`). Do not change `master` unless asked.
-- Consumer: `ulrichwi/thermiagenesis` (Home Assistant integration, itself merged from `david-aggeler/genesis-wp-ha`).
+- Consumer: `ulrichwi/genesis-wp-ha` (Home Assistant integration, formerly `ulrichwi/thermiagenesis`, itself merged from `david-aggeler/genesis-wp-ha`).
 - Cached analysis of all related repos, Home Assistant and both merges: `docs/ai-analysis/`. Read it before re-analyzing; refresh it when the recorded SHAs are outdated (command in `docs/ai-analysis/README.md`).
 - Conflicts: the stricter rule wins, except language (answers in German, code/identifiers/comments in English).
 
@@ -29,7 +29,7 @@ Priority: safety > correctness > understanding of the repository > minimal chang
 
 ## Change tracking
 
-- Every code change is tracked by a GitHub issue in `ulrichwi/pythermiagenesis17` with problem, intended change and acceptance criteria. Search existing issues first. Docs-only and agent-instruction edits need no issue.
+- Every code change is tracked by a GitHub issue in `ulrichwi/genesis-wp` with problem, intended change and acceptance criteria. Search existing issues first. Docs-only and agent-instruction edits need no issue.
 - Branch `issue-<n>-<short-name>` from `main`, test-first, tests green. Before the PR, check the diff against every acceptance criterion and write down the evidence.
 - PRs target `main` and reference the issue. Creating issues, PRs, comments, merges and releases needs explicit approval each time. Never open issues, PRs or comments in other people's repositories (`CJNE/*`, `david-aggeler/*`).
 

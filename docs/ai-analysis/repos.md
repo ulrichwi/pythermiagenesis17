@@ -5,8 +5,9 @@
 ```
 Libraries                                    Home Assistant integrations
 CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermiagenesis)
-  └─ ulrichwi/pythermiagenesis17               └─ ulrichwi/thermiagenesis  ── main = merge of genesis-wp-ha
-       ├─ master: pythermiagenesis 0.3.0           (master: old CJNE-based state)
+  └─ ulrichwi/genesis-wp                       └─ ulrichwi/genesis-wp-ha   ── main = merge of genesis-wp-ha
+     (formerly pythermiagenesis17)                (formerly thermiagenesis; master: old CJNE-based state)
+       ├─ master: pythermiagenesis 0.3.0
        └─ main: merge of genesis-wp + write guard
   └─ david-aggeler/genesis-wp (fork of 37271c3) └─ david-aggeler/genesis-wp-ha (fork of thermiagenesis)
 ```
@@ -16,10 +17,10 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 - Original library (Johan Isacsson), module `pythermiagenesis`, `pyModbusTCP`, synchronous reads in `async` wrappers. Models `mega`, `inverter`. Active again: 0.1.10 "Fix Modbus reliability" (#12, `tests/test_reliability.py`).
 - Common base with pythermiagenesis17: `830138c`; CJNE has 6 own commits since, we 17.
 
-## ulrichwi/pythermiagenesis17
+## ulrichwi/genesis-wp (formerly ulrichwi/pythermiagenesis17)
 
 - `master` (`37271c3`): module `pythermiagenesis`, distribution `pythermiagenesis17` on PyPI (workflow `python-publish.yml`), `pyModbusTCP==0.1.10`, Thermia protocol up to V17.1, models `mega`, `inverter`, `calibra_rxt`, `stiebel_wpe_i_07_1`, `MODEL_ALIASES`, write API `async_set` without guard. PRs #1-#4 merged, no issues.
-- `main` (published, GitHub default still `master`): merge of `david-aggeler/genesis-wp` plus the opt-in write guard and WPE-I user-setting bounds. The pin update to `ff8e356` is in integration issue #9; see `merge-genesis-wp.md`. No PyPI publishing.
+- `main` (GitHub default since 2026-12-06): merge of `david-aggeler/genesis-wp` plus the opt-in write guard and WPE-I user-setting bounds; see `merge-genesis-wp.md`. First own release `v0.5.0` is prepared in issue #18. No PyPI publishing.
 
 ## david-aggeler/genesis-wp
 
@@ -40,7 +41,7 @@ CJNE/pythermiagenesis (2020, pyModbusTCP)    CJNE/thermiagenesis (domain thermia
 - HA integration, domain `genesis_wp`, `main` `e6bd084` (v0.4.2, 403 commits). Platforms `sensor`, `binary_sensor` only; client `read_only=True`.
 - `manifest.json` pins `genesis-wp[emulator]@git+https://github.com/david-aggeler/genesis-wp@05c86610ffa1a452baba97e45a52cc728d9f7277`. HACS (`homeassistant` 2026.10.0), frontend panel and cards, config flow with capability overrides.
 
-## ulrichwi/thermiagenesis
+## ulrichwi/genesis-wp-ha (formerly ulrichwi/thermiagenesis)
 
-- `main` = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, still read-only; its library pin is being updated from the fork's `582a8ee` to `ff8e356` in issue #9.
+- `main` = merge of genesis-wp-ha (PR #1, `fd6b04f`) + own commits (see `merge-thermiagenesis.md`). Domain `genesis_wp`, read-only by default with an explicit write opt-in; pins the library at `ff8e356` (PR #11). First own HACS release `v0.5.0` is prepared in issue #12.
 - Has `.github/copilot-instructions.md` and `.github/instructions/*` (source of this repo's rules).

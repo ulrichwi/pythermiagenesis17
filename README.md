@@ -4,7 +4,7 @@ A Python library and device emulator for heat pumps on the Thermia **Genesis** c
 
 > **Work in progress (0.1.0.dev0).** Modbus I/O is async on Home Assistant's [`modbus-connection`](https://github.com/home-assistant-libs/modbus-connection), and the client is **read-only by default**.
 
-> **This is the `ulrichwi/pythermiagenesis17` repository.** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) by David Aggeler unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-pythermiagenesis17) for deliberate, manual changes of selected settings. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/pythermiagenesis17@main"`.
+> **This is the `ulrichwi/genesis-wp` repository (formerly `ulrichwi/pythermiagenesis17`).** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) by David Aggeler unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-ulrichwi-fork) for deliberate, manual changes of selected settings, with the Stiebel Eltron WPE-I 07.1 setting limits. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/genesis-wp@main"`.
 
 ### Partial reads
 
@@ -124,7 +124,7 @@ await thermia.async_set("holding_comfort_wheel_setting", 21.0)
 
 The heat pump serves Modbus TCP directly. Set BMC to Modbus TCP on your heat pump (Thermia), or connect to the display unit's Ethernet port (Stiebel WPE-I).
 
-### Write access at your own risk (pythermiagenesis17)
+### Write access at your own risk (ulrichwi fork)
 
 > **⚠️ Warning — no warranty, no liability.** Writing to a heat pump changes the behavior of a real heating plant. A wrong value can switch off heating or hot water, damage the compressor, the borehole or the building, and repeated writes wear out the controller's non-volatile (flash) memory. You enable writes at your own risk and are solely responsible for any damage. The software is provided "as is", without warranty of any kind and without any liability of its authors (see `LICENSE`). Check every value against the manufacturer's documentation before writing it.
 
@@ -175,7 +175,7 @@ All upstream checks (value, scale, range, enum, valid-when) still apply. A write
 
 genesis-wp is a fork of [ulrichwi/pythermiagenesis17](https://github.com/ulrichwi/pythermiagenesis17) (Genesis 17.1 and the Stiebel WPE-I model), which is itself a fork of [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis). Thanks to both authors. Both upstream libraries install the module `pythermiagenesis`; genesis-wp uses its own module name, so it can be installed next to either of them, for example in a Home Assistant environment. MIT licensed, like its sources (see `LICENSE`).
 
-In `ulrichwi/pythermiagenesis17`, this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard with its setting limits after the merge (`genesis_wp/write_guard.py`, `genesis_wp/setting_limits.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
+In `ulrichwi/genesis-wp` (formerly `ulrichwi/pythermiagenesis17`), this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard with its setting limits after the merge (`genesis_wp/write_guard.py`, `genesis_wp/setting_limits.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
 
 ## documentation
 Supports Thermia Modbus protocol up to V17.1
