@@ -2,7 +2,7 @@
 
 A Python library and device emulator for heat pumps on the Thermia **Genesis** controller platform, over Modbus TCP: Thermia Diplomat Inverter, Mega and Calibra RXT, and the Stiebel Eltron WPE-I 07.1 Plus (internal WPM-G controller). Install it as `genesis-wp` and import it as `genesis_wp`.
 
-> **Work in progress (0.1.0.dev0).** Modbus I/O is async on Home Assistant's [`modbus-connection`](https://github.com/home-assistant-libs/modbus-connection), and the client is **read-only by default**.
+> **Pre-1.0: the current version is in `VERSION` and on the [releases page](https://github.com/ulrichwi/genesis-wp/releases).** Modbus I/O is async on Home Assistant's [`modbus-connection`](https://github.com/home-assistant-libs/modbus-connection), and the client is **read-only by default**.
 
 > **This is the `ulrichwi/genesis-wp` fork (formerly `ulrichwi/pythermiagenesis17`). Almost all of this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), built on the original [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis) by [@CJNE](https://github.com/CJNE) (Johan Isacsson).** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-ulrichwi-fork) for deliberate, manual changes of selected settings, with the Stiebel Eltron WPE-I 07.1 setting limits. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/genesis-wp@main"`.
 >
@@ -144,6 +144,8 @@ With `writable_registers` the client also protects the flash memory against auto
 | `min_interval_s` | `60` | Shortest time between two writes of the same register; a faster write raises `GenesisWriteLimitError`. |
 | `max_writes_per_day` | `24` | Writes of the client in any rolling 24 hours, over all registers; one more raises `GenesisWriteLimitError`. |
 
+These are the library defaults for a client constructed without `write_policy`. A consumer can pass its own policy: the Home Assistant integration [ulrichwi/genesis-wp-ha](https://github.com/ulrichwi/genesis-wp-ha) uses `min_interval_s=1` and `max_writes_per_day=100`, because its users change one setting at a time by hand and each write is debounced.
+
 `skip_unchanged` must be a boolean. After an attempted write fails, the older read is no longer evidence that the device still holds that value: only a new read or a confirmed write can enable skipping again. If a replacement client uses a stricter daily policy than the shared history already consumed, `writes_remaining` is zero and further writes are refused.
 
 While the guard is on, the values of these settings are also limited for the Stiebel Eltron WPE-I 07.1 Plus (`genesis_wp.setting_limits.SETTING_LIMITS`; source: the manufacturer's app, as recorded by the plant owner). A value outside them raises `GenesisWriteRangeError` (a `GenesisInvalidWriteError`) before anything is sent:
@@ -174,7 +176,7 @@ All upstream checks (value, scale, range, enum, valid-when) still apply. A write
 
 ### Lineage and license
 
-genesis-wp is a fork of [ulrichwi/pythermiagenesis17](https://github.com/ulrichwi/pythermiagenesis17) (Genesis 17.1 and the Stiebel WPE-I model), which is itself a fork of [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis). Thanks to both authors. Both upstream libraries install the module `pythermiagenesis`; genesis-wp uses its own module name, so it can be installed next to either of them, for example in a Home Assistant environment. MIT licensed, like its sources (see `LICENSE`).
+David's genesis-wp started as a fork of the earlier `ulrichwi/pythermiagenesis17` library (Genesis 17.1 and the Stiebel WPE-I model), which was itself a fork of [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis). Thanks to both authors. Both upstream libraries install the module `pythermiagenesis`; genesis-wp uses its own module name, so it can be installed next to either of them, for example in a Home Assistant environment. MIT licensed, like its sources (see `LICENSE`).
 
 In `ulrichwi/genesis-wp` (formerly `ulrichwi/pythermiagenesis17`), this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), merged unchanged from [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp): the async client, read-only default, register metadata, capabilities, derived values, emulator and test suite. The repository is maintained by [@ulrichwi](https://github.com/ulrichwi) (Ulrich Wirleitner), who added Genesis 17.1 and the Stiebel WPE-I model before the fork, and the opt-in write guard with its setting limits after the merge (`genesis_wp/write_guard.py`, `genesis_wp/setting_limits.py`). The original library is by [@CJNE](https://github.com/CJNE) (Johan Isacsson). The copyright notices of all three authors are kept in `LICENSE`.
 
@@ -312,7 +314,7 @@ New firmware: capture a read-only probe, then convert it with `scripts/probe_to_
 
 ## Version
 
-The version is `MAJOR.MINOR.PATCH.BUILD`, for example `0.4.0.204`. `MAJOR.MINOR.PATCH` is the repo-root `VERSION` file; `BUILD` is the number of commits since the repository's first commit (`git rev-list --count HEAD`), never reset by a tag. A build stamps the value into the package, so `importlib.metadata.version("genesis-wp")`, `genesis_wp.__version__`, `genesis-wp-emulator --version` and `genesis-wp-climate --version` report the same string without git. Releases are annotated `vX.Y.Z` tags with a GitHub release on origin. Install a release with `pip install "git+https://github.com/david-aggeler/genesis-wp@v0.4.0"`; there is no package-index upload.
+The version is `MAJOR.MINOR.PATCH.BUILD`, for example `0.5.0.204`. `MAJOR.MINOR.PATCH` is the repo-root `VERSION` file; `BUILD` is the number of commits since the repository's first commit (`git rev-list --count HEAD`), never reset by a tag. A build stamps the value into the package, so `importlib.metadata.version("genesis-wp")`, `genesis_wp.__version__`, `genesis-wp-emulator --version` and `genesis-wp-climate --version` report the same string without git. Releases are annotated `vX.Y.Z` tags with a GitHub release on origin. Install a release with `pip install "git+https://github.com/ulrichwi/genesis-wp@v0.5.0"`; there is no package-index upload.
 
 ## Development
 
