@@ -46,14 +46,15 @@ setup(
     name="genesis-wp",
     version=VERSION,
     cmdclass={"build_py": BuildPyWithStamp, "sdist": SdistWithStamp},
-    author="David Aggeler",
+    author="David Aggeler, Ulrich Wirleitner",
+    maintainer="Ulrich Wirleitner",
     description="Async, read-only-by-default Modbus TCP library and emulator for heat pumps on the Thermia "
         "Genesis controller platform (Stiebel Eltron WPE-I, Thermia Mega, Inverter, Calibra RXT). "
         "Fork of ulrichwi/pythermiagenesis17 and CJNE/pythermiagenesis.",
     long_description=open("README.md", encoding="utf-8").read(),
     long_description_content_type="text/markdown",
     include_package_data=True,
-    url="https://github.com/david-aggeler/genesis-wp",
+    url="https://github.com/ulrichwi/genesis-wp",
     license="MIT",
     packages=["genesis_wp", "genesis_wp.emulator"],
     package_data={"genesis_wp.emulator": ["profiles/*.json", "observations/*.json"]},

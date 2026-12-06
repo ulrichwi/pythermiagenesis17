@@ -4,8 +4,9 @@ A Python library and device emulator for heat pumps on the Thermia **Genesis** c
 
 > **Work in progress (0.1.0.dev0).** Modbus I/O is async on Home Assistant's [`modbus-connection`](https://github.com/home-assistant-libs/modbus-connection), and the client is **read-only by default**.
 
-> **This is the `ulrichwi/genesis-wp` repository (formerly `ulrichwi/pythermiagenesis17`).** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) by David Aggeler unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-ulrichwi-fork) for deliberate, manual changes of selected settings, with the Stiebel Eltron WPE-I 07.1 setting limits. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/genesis-wp@main"`.
-
+> **This is the `ulrichwi/genesis-wp` fork (formerly `ulrichwi/pythermiagenesis17`). Almost all of this library is the work of [@david-aggeler](https://github.com/david-aggeler) (David Aggeler), built on the original [CJNE/pythermiagenesis](https://github.com/CJNE/pythermiagenesis) by [@CJNE](https://github.com/CJNE) (Johan Isacsson).** Its `main` branch carries [david-aggeler/genesis-wp](https://github.com/david-aggeler/genesis-wp) unchanged, plus an opt-in [write guard](#write-access-at-your-own-risk-ulrichwi-fork) for deliberate, manual changes of selected settings, with the Stiebel Eltron WPE-I 07.1 setting limits. The pre-merge library (module `pythermiagenesis`, PyPI `pythermiagenesis17` 0.3.0) remains on the `master` branch. Install this branch with `pip install "git+https://github.com/ulrichwi/genesis-wp@main"`.
+>
+> Not affiliated with or endorsed by Stiebel Eltron or Thermia; product names only describe compatibility.
 ### Partial reads
 
 An update reads registers in chunks of up to 16 per request. If the heat pump refuses one chunk (a Modbus exception response), only that chunk's registers are missing from the result; they are listed in `client.unread` and never kept from an earlier update. A lost connection or a timeout still fails the whole update with `ThermiaConnectionError`.

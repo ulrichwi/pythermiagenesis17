@@ -33,6 +33,13 @@ Priority: safety > correctness > understanding of the repository > minimal chang
 - Branch `issue-<n>-<short-name>` from `main`, test-first, tests green. Before the PR, check the diff against every acceptance criterion and write down the evidence.
 - PRs target `main` and reference the issue. Creating issues, PRs, comments, merges and releases needs explicit approval each time. Never open issues, PRs or comments in other people's repositories (`CJNE/*`, `david-aggeler/*`).
 
+## Releases (fork)
+
+- `.claude/skills/publish/SKILL.md` is David's release process for `david-aggeler/genesis-wp`; do not use or edit it here.
+- Release `vX.Y.Z` only with explicit approval: `VERSION` holds `X.Y.Z` (LF) and is merged to `main` through a PR; then an annotated tag `vX.Y.Z` on that merge commit, `git push origin vX.Y.Z`, and `gh release create vX.Y.Z --repo ulrichwi/genesis-wp --verify-tag --title "genesis-wp vX.Y.Z" --notes-file scratchpad/release-notes-vX.Y.Z.md`. No package index upload, no assets.
+- Release notes name the upstream base (for example "based on david-aggeler/genesis-wp v0.4.2") and the fork additions.
+- Consumers pin the full SHA of the tag's commit (`git ls-remote https://github.com/ulrichwi/genesis-wp "refs/tags/vX.Y.Z^{}"`), never the tag name.
+
 ## Register map and protocol
 
 - Every register change must be traceable to a protocol document (Thermia V10/V17.1, Stiebel Eltron WPE-I 2025/11); name document and table in the issue/PR. `const.py` keeps upstream layout and register names so fixes stay portable.
