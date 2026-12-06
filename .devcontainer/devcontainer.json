@@ -5,28 +5,21 @@
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
 	"image": "mcr.microsoft.com/devcontainers/base:ubuntu",
 	// Features to add to the dev container. More info: https://containers.dev/features.
-	"forwardPorts": [
-		502
-	], //if you are using different port to connect with your heat pump, change this value here
+	// No forwarded ports: development and tests use the loopback emulator only, never a real heat pump.
 	"features": {
-		"ghcr.io/devcontainers/features/azure-cli:1": {
-			"version": "latest"
-		},
 		"ghcr.io/devcontainers/features/python:1": {
-			"version": "latest" //When using a specific override, use the version number that you will be using
+			"version": "3.14"
 		}
 	},
-	// You can configure your Git Hub account using the following git config commands:
-	//	"postCreateCommand": "git config --global --add safe.directory /workspaces/pythermiagenesis && git config --global user.name 'Your Name' && git config --global user.email 'youremail@example.com'",
-	"postCreateCommand": "git config --global --add safe.directory /workspaces/pythermiagenesis",
-	"postAttachCommand": "git config --global diff.tool vscode-diffmerge && pip install -r /workspaces/pythermiagenesis/requirements.txt",
+	"postCreateCommand": "git config --global --add safe.directory ${containerWorkspaceFolder} && python -m pip install -r ${containerWorkspaceFolder}/requirements-dev.txt -e \"${containerWorkspaceFolder}[emulator]\"",
+	"postAttachCommand": "git config --global diff.tool vscode-diffmerge",
 	// Configure tool-specific properties.
 	"customizations": {
 		// Configure properties specific to VS Code.
 		"vscode": {
 			// Set *default* container specific settings.json values on container create.
 			"settings": {
-				"editor.formatOnSave": true,
+				"editor.formatOnSave": false,
 				"files.insertFinalNewline": true,
 				"[makefile]": {
 					"editor.insertSpaces": false,
