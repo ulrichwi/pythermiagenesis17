@@ -5,6 +5,7 @@ Write paths run only against the emulator or the mock unit, never the real devic
 
 from __future__ import annotations
 
+import asyncio
 import math
 
 import pytest
@@ -54,7 +55,8 @@ def _sent(unit):
 
 
 @pytest.mark.parametrize(("register", "value", "data"), [
-    (ROOM, 9.5, {}), (ROOM, 30.5, {}), (ROOM, 21.25, {}), (ROOM, math.inf, {}),
+    (ROOM, 9.5, {}), (ROOM, 30.5, {}), (ROOM, 21.25, {}),
+    (ROOM, math.inf, {}), (ROOM, -math.inf, {}), (ROOM, math.nan, {}),
     (START, 24.5, {STOP: 55.0}), (START, 50.5, {STOP: 55.0}),  # below 25, or less than 5 K below stop
     (STOP, 65.5, {START: 40.0}), (STOP, 44.5, {START: 40.0}), (STOP, 29.5, {START: 20.0}),
     (START, 40.0, {}), (STOP, 50.0, {}),  # partner never read
@@ -64,7 +66,7 @@ async def test_value_outside_the_limits_is_refused_before_any_request(mock_modbu
     client = _client(mock_modbus_unit, data)
     with pytest.raises(GenesisInvalidWriteError) as info:
         await client.async_set(register, value)
-    assert isinstance(info.value, GenesisWriteRangeError) or value is math.inf
+    assert isinstance(info.value, GenesisWriteRangeError) or not math.isfinite(value)
     assert writes == [] and client.writes_remaining == 24
 
 
@@ -83,6 +85,43 @@ async def test_confirmed_partner_write_since_the_read_sets_the_limit(mock_modbus
     client = _client(mock_modbus_unit, {START: 40.0, STOP: 50.0})
     await client.async_set(STOP, 60.0)
     await client.async_set(START, 55.0)  # 5 K below the written stop, not the stale 50 °C read
+
+
+@pytest.mark.parametrize("boundary", ["connection", "delay"])
+async def test_partner_limit_rechecks_after_suspension(mock_modbus_unit, clock, monkeypatch, boundary):
+    client = _client(mock_modbus_unit, {START: 40.0, STOP: 55.0})
+    mock_modbus_unit.load_raw({"holding": {
+        REGISTERS[START][KEY_ADDRESS]: 4000,
+        REGISTERS[STOP][KEY_ADDRESS]: 5500,
+    }})
+    await client.async_update(only_registers=[START, STOP])
+    writes = _sent(mock_modbus_unit)
+    paused, resume = asyncio.Event(), asyncio.Event()
+    original = client._ensure_unit if boundary == "connection" else asyncio.sleep
+
+    async def suspend_write(*args):
+        if asyncio.current_task() is write_task:
+            paused.set()
+            await resume.wait()
+        return await original(*args)
+
+    if boundary == "connection":
+        monkeypatch.setattr(client, "_ensure_unit", suspend_write)
+    else:
+        monkeypatch.setattr("genesis_wp.asyncio.sleep", suspend_write)
+    write_task = asyncio.create_task(client.async_set(START, 45.0))
+    try:
+        await asyncio.wait_for(paused.wait(), timeout=2)
+        mock_modbus_unit.load_raw({"holding": {
+            REGISTERS[START][KEY_ADDRESS]: 4000,
+            REGISTERS[STOP][KEY_ADDRESS]: 4900,
+        }})
+        await client.async_update(only_registers=[START, STOP])
+    finally:
+        resume.set()
+    with pytest.raises(GenesisWriteRangeError):
+        await write_task
+    assert writes == []
 
 
 async def test_failed_partner_write_makes_the_partner_unknown(mock_modbus_unit, clock):
