@@ -20,4 +20,4 @@
 
 - Write counters stay in memory (decision 2026-11-30): restarts are rare and the daily cap allows ~8,800 writes/year anyway; loops are still stopped by `skip_unchanged` and `min_interval_s`. The HA part keeps one `WriteHistory` per config entry and passes it as `write_history` to each new client (issue #6), so a reload does not reset the counters.
 - The WPE-I user-setting limits are implemented in `genesis_wp/setting_limits.py` (commit `22ac212`); `_set_data` rechecks them immediately before writing after any awaits (commit `6f0c27b`). The full library state through `ff8e356` passed 890 tests with 94.73% coverage.
-- The HA integration pins `ff8e356` since `ulrichwi/genesis-wp-ha#11`; the pin to the `v0.5.0` tag commit follows in `ulrichwi/genesis-wp-ha#12` (see `merge-thermiagenesis.md`).
+- The HA integration pinned `ff8e356` in `ulrichwi/genesis-wp-ha#11` and pins the `v0.5.0` tag commit `95c095e` in `ulrichwi/genesis-wp-ha#12` (see `merge-thermiagenesis.md`).

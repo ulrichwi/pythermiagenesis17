@@ -2,7 +2,7 @@
 
 Cached analysis results for AI agents (and humans), so related repositories and Home Assistant need not be re-analyzed in every session. Keep the copies in `ulrichwi/genesis-wp` and `ulrichwi/genesis-wp-ha` synchronized when updating the analysis.
 
-Publication state at this snapshot: on 2026-12-06 the repositories were renamed, `ulrichwi/pythermiagenesis17` to `ulrichwi/genesis-wp` (default branch now `main`) and `ulrichwi/thermiagenesis` to `ulrichwi/genesis-wp-ha`; GitHub redirects the old URLs. The integration pins the library at `ff8e356` (PR #11). Both repositories prepare their first own release `v0.5.0` (library issue #18, integration issue #12).
+Publication state at this snapshot: on 2026-12-06 the repositories were renamed, `ulrichwi/pythermiagenesis17` to `ulrichwi/genesis-wp` (default branch now `main`) and `ulrichwi/thermiagenesis` to `ulrichwi/genesis-wp-ha`; GitHub redirects the old URLs. The library released `v0.5.0` (tag on `95c095e`, based on david-aggeler/genesis-wp v0.4.2); the integration pins it and releases its own `v0.5.0` (issue #12).
 
 | File | Content |
 |---|---|
