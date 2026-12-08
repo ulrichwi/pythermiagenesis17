@@ -1,12 +1,12 @@
 # Development and test dependencies; installed into .venv by scripts/setup-as-user.sh.
 # Runtime dependencies live in setup.py.
 
-# Pinned to the exact versions Home Assistant 2026.10 ships, so tests run what HA runs.
-# Bump together with HA. (The library itself declares ranges in setup.py.)
+# Home Assistant 2026.12 ships modbus-connection 4.12.8 and pymodbus 3.13.1.
+# Keep test pins aligned with HA; runtime compatibility remains a range in setup.py.
 # pymodbus: emulator server; SimDevice/SimData need >= 3.12.
 pymodbus==3.13.1
 # modbus-connection: Home Assistant's Modbus connection layer.
-modbus-connection[pymodbus]==4.12.3
+modbus-connection[pymodbus]==4.12.8
 
 pytest
 pytest-asyncio
