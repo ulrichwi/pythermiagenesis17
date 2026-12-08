@@ -15,7 +15,7 @@ Source: git history and PR #1 of `ulrichwi/genesis-wp-ha` (the original Copilot 
    - Executor fix for blocking profile reads (`df79c65`, test `f7f6788`).
 4. Diff to David's `main`: 25 files, +222/−73.
 
-## Lessons applied to pythermiagenesis17
+## Lessons applied to ulrichwi/genesis-wp
 
 - Merge David's `main` unchanged with a merge commit (keeps his history, later merges are fast).
 - Avoid whitespace/format-only edits in his files; put fork features into new files.
