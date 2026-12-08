@@ -21,7 +21,9 @@ Priority: safety > correctness > understanding of the repository > minimal chang
 
 ## Hard safety rules (never relaxed by any other rule)
 
-- **Never contact a real heat pump** from this environment: no Modbus connection, not even read-only. Tests use the emulator or `mock_modbus_unit`, loopback only (`tests/conftest.py` enforces this; never weaken it). Never run `example.py`/`examplewrite.py` or the live-target tests against a real host.
+- **Never write to a real heat pump:** never send Modbus function codes 5, 6, 15, 16 to it, from any tool, test or script. Never run `examplewrite.py` against a real host.
+- **Live reads only as an owner-approved run:** the owner (@ulrichwi) may approve a read-only run (function codes 1-4) against his own heat pump, for each run separately; an approval does not carry over to later runs. Allowed tools: the live plant read tests (`GENESIS_WP_TEST_TARGET=live`, `tests/targets.py`; only `plant_read` tests run) and read-only probes whose every write method raises before connecting. The host comes only from the environment (`GENESIS_WP_LIVE_HOST`), never from a file, commit, log or chat output. One run at a time, no loops or polling. Without that approval, never contact a real heat pump, not even read-only; never run `example.py` against a real host.
+- Every other test uses the emulator or `mock_modbus_unit`, loopback only (`tests/conftest.py` enforces this; never weaken it, and never relax the live target's guards).
 - Writes stay behind the global opt-in `read_only=False`. Write-guard defaults (per-register enablement, `skip_unchanged`, `min_interval_s`, `max_writes_per_day`) may only become stricter; loosening them, adding registers to `RECOMMENDED_WRITABLE_REGISTERS`, or writing from read paths needs an issue that explicitly asks for it.
 - Write limits exist to protect the controller's flash memory; any write in a loop, retry or polling path is a bug.
 - Never commit: host names or IP addresses of the user's plant, serial numbers, manufacturer documents (PDFs, manuals, photos), `config_local.py`, `scratchpad/`, `.logs/`, secrets.
