@@ -11,17 +11,19 @@ Publication state at this snapshot: on 2026-12-06 the repositories were renamed,
 | `merge-thermiagenesis.md` | How `david-aggeler/genesis-wp-ha` was merged into `ulrichwi/genesis-wp-ha` (formerly `ulrichwi/thermiagenesis`) |
 | `merge-genesis-wp.md` | How `david-aggeler/genesis-wp` was merged into `ulrichwi/genesis-wp` (formerly `ulrichwi/pythermiagenesis17`), plus the write guard |
 
-## Checked state (analysis date 2026-11-30)
+## Checked state (analysis date 2026-12-08)
 
 | Repository | Branch | Last checked commit |
 |---|---|---|
-| `CJNE/pythermiagenesis` | `master` | `25871d3` (2026-11-30, 0.1.10) |
-| `ulrichwi/genesis-wp` (formerly `pythermiagenesis17`) | `main` (default since 2026-12-06) | `66358ea` (2026-12-06); setting limits `22ac212`, pre-write recheck `6f0c27b` |
+| `CJNE/pythermiagenesis` | `master` | `74400ad` (2026-12-06, 0.1.12) |
+| `ulrichwi/genesis-wp` (formerly `pythermiagenesis17`) | `main` (default since 2026-12-06) | `6aee5de` (2026-12-06, CI and tests only since the pinned `v0.5.0` / `95c095e`; setting limits `22ac212`, pre-write recheck `6f0c27b`). Branch `issue-15-modbus-4128` (`515c827`, test pin only, not in `main`) |
 | `david-aggeler/genesis-wp` | `main` | `05c8661` (2026-11-24, VERSION 0.4.2) |
-| `CJNE/thermiagenesis` | `master` | `8d8da25` (2026-11-30) |
-| `ulrichwi/genesis-wp-ha` (formerly `thermiagenesis`) | `main` | `55c567e` (2026-12-06, library pin `ff8e356`) |
+| `CJNE/thermiagenesis` | `master` | `4359b6e` (2026-12-06, 0.1.2) |
+| `ulrichwi/genesis-wp-ha` (formerly `thermiagenesis`) | `main` | `e690cc1` (2026-12-06, library pin `95c095e`); beta `beta/0.5.2` at `8b53f3c` (PR #22, deprecated HA API migration) |
 | `david-aggeler/genesis-wp-ha` | `main` | `e6bd084` (2026-11-24, v0.4.2) |
-| Home Assistant core | `dev` / release | 2026.11.3 |
+| Home Assistant core | `dev` / release | 2026.12.1 |
+
+Upstream comparison of 2026-12-08: David's repos are fully contained in ours (all 40 `cr-*` branches too); nothing is left to take over. The CJNE changes since 2026-11-30 are either already equivalent in our library (passive cooling status 8, pool temperature scale 100, stricter write validation) or concern write entities and release automation that we handle differently; see `repos.md`.
 
 ## Is the cache still current?
 
